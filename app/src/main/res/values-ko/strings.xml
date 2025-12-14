@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">토네이도포테이토</string>
+    <string name="nav_friend">친구</string>
+    <string name="nav_chat">대화</string>
+    <string name="nav_todo">할 일</string>
+    <string name="nav_setting">설정</string>
+    <string name="title_friend">친구</string>
+    <string name="title_chat">대화</string>
+    <string name="title_todo">할 일</string>
+    <string name="title_setting">설정</string>
+</resources>

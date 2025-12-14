@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">TornadoPotato</string>
     <string name="hello_blank_fragment">Hello blank fragment</string>
+    <string name="nav_friend">Friend</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_todo">Todo</string>
+    <string name="nav_setting">Setting</string>
+    <string name="title_friend">Friend</string>
+    <string name="title_chat">Chat</string>
+    <string name="title_todo">Todo</string>
+    <string name="title_setting">Setting</string>
 </resources>
