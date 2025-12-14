@@ -40,7 +40,12 @@ class ChatRoomAdapter(private val onItemClick: (ChatRoom) -> Unit) :
         fun bind(chatRoom: ChatRoom) {
             currentChatRoom = chatRoom
             roomNameTextView.text = chatRoom.name
-            lastMessageTextView.text = chatRoom.lastMessage.ifEmpty { "대화 내용 없음" }
+
+            if (chatRoom.lastMessage.isEmpty()) {
+                lastMessageTextView.text = itemView.context.getString(R.string.no_message_content)
+            } else {
+                lastMessageTextView.text = chatRoom.lastMessage
+            }
         }
     }
 

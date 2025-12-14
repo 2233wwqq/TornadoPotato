@@ -26,15 +26,17 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+        
+        // WindowInsets 처리 수정: 중복 패딩 방지를 위해 CONSUMED 반환
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+            WindowInsetsCompat.CONSUMED
         }
 
         toolbar = findViewById(R.id.toolbar)
         setSupportActionBar(toolbar)
-        supportActionBar?.setDisplayShowTitleEnabled(false) // 기본 타이틀 숨김
+        supportActionBar?.setDisplayShowTitleEnabled(false)
 
         titleView = findViewById(R.id.toolbarTitle)
         addButton = findViewById(R.id.addButton)
@@ -48,7 +50,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         addButton.setOnClickListener {
-            // 현재 ChatFragment가 떠있다면 다이얼로그 호출
             val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
             if (currentFragment is ChatFragment) {
                 currentFragment.showAddChatRoomDialog()
@@ -56,7 +57,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         bottomNav.setOnItemSelectedListener { item ->
-            // 백스택 초기화 (탭 전환 시 이전 프래그먼트 기록 삭제)
             supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
             
             when (item.itemId) {
@@ -88,26 +88,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 백스택 변경 리스너 (채팅방 진입/복귀 시 UI 처리)
         supportFragmentManager.addOnBackStackChangedListener {
             val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
             if (currentFragment is ChatRoomFragment) {
-                // 채팅방에 들어왔을 때
                 bottomNav.visibility = View.GONE
                 addButton.visibility = View.GONE
-                supportActionBar?.setDisplayHomeAsUpEnabled(true) // 뒤로가기 화살표 표시
+                supportActionBar?.setDisplayHomeAsUpEnabled(true)
             } else {
-                // 목록으로 돌아왔을 때
                 bottomNav.visibility = View.VISIBLE
-                supportActionBar?.setDisplayHomeAsUpEnabled(false) // 뒤로가기 화살표 숨김
+                supportActionBar?.setDisplayHomeAsUpEnabled(false)
                 
-                // 현재 탭에 맞는 상태 복구
                 when (bottomNav.selectedItemId) {
                     R.id.nav_chat -> {
                         changeToolbarTitle(getString(R.string.title_chat))
                         updateAddButtonVisibility(true)
                     }
-                    // 다른 탭일 경우도 필요 시 추가
                     R.id.nav_friend -> changeToolbarTitle(getString(R.string.title_friend))
                     R.id.nav_todo -> changeToolbarTitle(getString(R.string.title_todo))
                     R.id.nav_setting -> changeToolbarTitle(getString(R.string.title_setting))
@@ -115,7 +110,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 뒤로가기 처리
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (supportFragmentManager.backStackEntryCount > 0) {

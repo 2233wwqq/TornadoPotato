@@ -25,7 +25,6 @@ class ChatFragment : Fragment() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
         return inflater.inflate(R.layout.fragment_chat, container, false)
     }
 
@@ -58,28 +57,32 @@ class ChatFragment : Fragment() {
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
+        // "입장" 메시지도 strings.xml 리소스 사용
+        val message = getString(R.string.chat_room_enter_toast, chatRoom.name)
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        
         val chatRoomFragment = ChatRoomFragment.newInstance(chatRoom.id, chatRoom.name)
         
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragmentContainer, chatRoomFragment)
-            .addToBackStack(null) // 뒤로가기 버튼을 누르면 목록으로 돌아오게 함
+            .addToBackStack(null)
             .commit()
     }
 
     fun showAddChatRoomDialog() {
         val input = EditText(requireContext())
-        input.hint = "채팅방 이름"
+        input.hint = getString(R.string.dialog_chat_name_hint) // 힌트 텍스트 리소스 사용
         
         AlertDialog.Builder(requireContext())
-            .setTitle("새 채팅방 만들기")
+            .setTitle(getString(R.string.dialog_create_chat_title)) // 타이틀 리소스 사용
             .setView(input)
-            .setPositiveButton("생성") { _, _ ->
+            .setPositiveButton(getString(R.string.dialog_create_button)) { _, _ ->
                 val roomName = input.text.toString()
                 if (roomName.isNotBlank()) {
                     createChatRoom(roomName)
                 }
             }
-            .setNegativeButton("취소", null)
+            .setNegativeButton(getString(R.string.dialog_cancel_button), null)
             .show()
     }
 
@@ -87,7 +90,9 @@ class ChatFragment : Fragment() {
         lifecycleScope.launch {
             val newRoom = ChatRoom(name = name)
             database.chatRoomDao().insert(newRoom)
-            Toast.makeText(requireContext(), "$name 채팅방이 생성되었습니다.", Toast.LENGTH_SHORT).show()
+            // 생성 완료 토스트 리소스 사용
+            val message = getString(R.string.chat_room_created_toast, name)
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
         }
     }
 }
