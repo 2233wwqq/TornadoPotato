@@ -37,6 +37,14 @@ class MainActivity : AppCompatActivity() {
             updateAddButtonVisibility(false)
         }
 
+        addButton.setOnClickListener {
+            // 현재 ChatFragment가 떠있다면 다이얼로그 호출
+            val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+            if (currentFragment is ChatFragment) {
+                currentFragment.showAddChatRoomDialog()
+            }
+        }
+
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_friend -> {
