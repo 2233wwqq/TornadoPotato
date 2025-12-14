@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    id("com.google.devtools.ksp") version "1.9.21-1.0.16"
+    id("com.google.devtools.ksp") version "2.0.21-1.0.27" // Kotlin 2.0.21에 맞는 KSP 버전으로 수정
 }
 
 android {
@@ -50,8 +50,8 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
 
     // Room components
-    val roomVersion = "2.6.1" // Room 버전 안정화
+    val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
-    ksp("androidx.room:room-compiler:$roomVersion") // 주석 해제하여 활성화
+    ksp("androidx.room:room-compiler:$roomVersion")
 }

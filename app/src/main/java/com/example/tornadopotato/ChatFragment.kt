@@ -58,8 +58,12 @@ class ChatFragment : Fragment() {
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
-        Toast.makeText(requireContext(), "${chatRoom.name} 입장", Toast.LENGTH_SHORT).show()
-        // TODO: 실제 채팅방 화면(ChatRoomFragment)으로 이동 구현
+        val chatRoomFragment = ChatRoomFragment.newInstance(chatRoom.id, chatRoom.name)
+        
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, chatRoomFragment)
+            .addToBackStack(null) // 뒤로가기 버튼을 누르면 목록으로 돌아오게 함
+            .commit()
     }
 
     fun showAddChatRoomDialog() {
