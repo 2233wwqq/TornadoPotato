@@ -5,7 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ChatRoom::class, ChatMessage::class, Todo::class], version = 3)
+@Database(entities = [ChatRoom::class, ChatMessage::class, Todo::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun chatRoomDao(): ChatRoomDao
     abstract fun chatMessageDao(): ChatMessageDao

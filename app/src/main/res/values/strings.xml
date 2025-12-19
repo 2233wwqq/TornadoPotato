@@ -9,7 +9,7 @@
     <string name="title_chat">Chat</string>
     <string name="title_todo">Todo</string>
     <string name="title_setting">Setting</string>
-    
+
     <!-- Chat Related Strings -->
     <string name="no_message_content">No messages yet</string>
     <string name="enter_message_hint">Enter a message</string>

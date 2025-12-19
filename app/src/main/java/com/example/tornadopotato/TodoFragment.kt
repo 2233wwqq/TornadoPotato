@@ -106,11 +106,12 @@ class TodoFragment : Fragment() {
         val startOf7DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 7) }.timeInMillis
 
         // Filter tasks into categories
-        val past = todos.filter { it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
-        val today = todos.filter { it.deadline >= nowMillis && it.deadline < startOfTomorrow }
-        val tomorrow = todos.filter { it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
-        val withinAWeek = todos.filter { it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
-        val moreThanAWeek = todos.filter { it.deadline >= startOf7DaysLater }
+
+        val past = todos.filter { it.deadline != null && it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
+        val today = todos.filter { it.deadline != null && it.deadline >= nowMillis && it.deadline < startOfTomorrow }
+        val tomorrow = todos.filter { it.deadline != null && it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
+        val withinAWeek = todos.filter { it.deadline != null && it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
+        val moreThanAWeek = todos.filter { it.deadline != null && it.deadline >= startOf7DaysLater }
 
         val result = mutableListOf<TodoListItem>()
 
