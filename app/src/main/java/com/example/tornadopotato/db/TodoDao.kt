@@ -1,18 +1,19 @@
 package com.example.tornadopotato.db
 
+import androidx.lifecycle.LiveData
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
+import androidx.room.Update
 
 @Dao
 interface TodoDao {
+    @Query("SELECT * FROM todos WHERE userId = :userId")
+    fun getAllTodos(userId: Int): LiveData<List<Todo>>
+
     @Insert
     suspend fun insert(todo: Todo)
 
-    @Query("SELECT * FROM todos WHERE deadline IS NOT NULL ORDER BY deadline ASC")
-    fun getTodosWithDeadline(): Flow<List<Todo>>
-
-    @Query("SELECT * FROM todos WHERE deadline IS NULL")
-    fun getTodosWithoutDeadline(): Flow<List<Todo>>
+    @Update
+    suspend fun update(todo: Todo)
 }

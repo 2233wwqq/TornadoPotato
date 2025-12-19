@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    id("com.google.devtools.ksp") version "2.0.21-1.0.22"
+    id("com.google.devtools.ksp") version "2.0.21-1.0.27" // Kotlin 2.0.21에 맞는 KSP 버전으로 수정
 }
 
 android {
@@ -35,10 +35,7 @@ android {
         jvmTarget = "11"
     }
 
-    buildFeatures {
-        dataBinding = true
-        viewBinding = true
-    }
+    viewBinding.isEnabled = true
 }
 
 dependencies {

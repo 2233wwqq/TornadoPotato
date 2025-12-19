@@ -14,11 +14,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.ChatRoom
+import com.example.tornadopotato.db.CurrentUser
 import kotlinx.coroutines.launch
 
 class ChatFragment : Fragment() {
 
-    private lateinit var database: AppDatabase
+    private val database by lazy { AppDatabase.getDatabase(requireContext()) }
     private lateinit var chatRoomAdapter: ChatRoomAdapter
 
     override fun onCreateView(
@@ -31,10 +32,8 @@ class ChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
-        database = AppDatabase.getDatabase(requireContext())
-        
         setupRecyclerView(view)
-        observeChatRooms()
+        observeUser()
     }
 
     private fun setupRecyclerView(view: View) {
@@ -50,14 +49,23 @@ class ChatFragment : Fragment() {
         }
     }
 
-    private fun observeChatRooms() {
-        database.chatRoomDao().getAllChatRooms().observe(viewLifecycleOwner) { chatRooms ->
+    private fun observeUser() {
+        CurrentUser.user.observe(viewLifecycleOwner) { user ->
+            if (user != null) {
+                observeChatRooms(user.userid)
+            } else {
+                chatRoomAdapter.submitList(emptyList())
+            }
+        }
+    }
+
+    private fun observeChatRooms(userId: Int) {
+        database.chatRoomDao().getAllChatRooms(userId).observe(viewLifecycleOwner) { chatRooms ->
             chatRoomAdapter.submitList(chatRooms)
         }
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
-        // "입장" 메시지도 strings.xml 리소스 사용
         val message = getString(R.string.chat_room_enter_toast, chatRoom.name)
         Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
         
@@ -70,11 +78,16 @@ class ChatFragment : Fragment() {
     }
 
     fun showAddChatRoomDialog() {
+        if (!CurrentUser.isLoggedIn()) {
+            Toast.makeText(requireContext(), "Please log in to create a chat room", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val input = EditText(requireContext())
-        input.hint = getString(R.string.dialog_chat_name_hint) // 힌트 텍스트 리소스 사용
+        input.hint = getString(R.string.dialog_chat_name_hint)
         
         AlertDialog.Builder(requireContext())
-            .setTitle(getString(R.string.dialog_create_chat_title)) // 타이틀 리소스 사용
+            .setTitle(getString(R.string.dialog_create_chat_title))
             .setView(input)
             .setPositiveButton(getString(R.string.dialog_create_button)) { _, _ ->
                 val roomName = input.text.toString()
@@ -88,11 +101,12 @@ class ChatFragment : Fragment() {
 
     private fun createChatRoom(name: String) {
         lifecycleScope.launch {
-            val newRoom = ChatRoom(name = name)
-            database.chatRoomDao().insert(newRoom)
-            // 생성 완료 토스트 리소스 사용
-            val message = getString(R.string.chat_room_created_toast, name)
-            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            CurrentUser.user.value?.let { user ->
+                val newRoom = ChatRoom(name = name, userId = user.userid)
+                database.chatRoomDao().insert(newRoom)
+                val message = getString(R.string.chat_room_created_toast, name)
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }

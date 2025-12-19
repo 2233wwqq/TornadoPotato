@@ -5,8 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ChatRoom::class, ChatMessage::class, Todo::class], version = 3, exportSchema = false)
+@Database(entities = [User::class, ChatRoom::class, ChatMessage::class, Todo::class], version = 4)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun userDao(): UserDao
     abstract fun chatRoomDao(): ChatRoomDao
     abstract fun chatMessageDao(): ChatMessageDao
     abstract fun todoDao(): TodoDao
@@ -20,10 +21,8 @@ abstract class AppDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "app_database"
-                )
-                .fallbackToDestructiveMigration()
-                .build()
+                    "tornado-potato-db"
+                ).fallbackToDestructiveMigration().build()
                 INSTANCE = instance
                 instance
             }

@@ -7,8 +7,8 @@ import androidx.room.Query
 
 @Dao
 interface ChatRoomDao {
-    @Query("SELECT * FROM chat_rooms ORDER BY timestamp DESC")
-    fun getAllChatRooms(): LiveData<List<ChatRoom>>
+    @Query("SELECT * FROM chat_rooms WHERE userId = :userId")
+    fun getAllChatRooms(userId: Int): LiveData<List<ChatRoom>>
 
     @Insert
     suspend fun insert(chatRoom: ChatRoom)

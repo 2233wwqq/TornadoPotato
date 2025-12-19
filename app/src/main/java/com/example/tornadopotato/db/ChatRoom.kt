@@ -8,5 +8,5 @@ data class ChatRoom(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val lastMessage: String = "",
-    val timestamp: Long = System.currentTimeMillis()
+    val userId: Int
 )
