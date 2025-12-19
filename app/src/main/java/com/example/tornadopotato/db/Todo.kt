@@ -8,10 +8,10 @@ data class Todo(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val details: String,
-    val deadline: Long?,
-    val isRepeating: Boolean,
-    val repeatDays: String?,
-    val repeatTime: Boolean?,
+    val deadline: Long? = null, // timestamp
+    val isRepeating: Boolean = false,
+    val repeatDays: String? = null, // "월,화,수"
+    val repeatTime: String? = null, // "HH:mm"
     val isCompleted: Boolean = false,
     val userId: Int
 )

@@ -453,21 +453,6 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
         return result
     }
 
-    private fun parseDate(dateString: String): Calendar {
-        val cal = Calendar.getInstance()
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        try {
-            cal.time = sdf.parse(dateString)!!
-        } catch (e: Exception) {
-            // Handle exception
-        }
-        return cal
-    }
-
-    private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
-        return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
-                cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
-    }
 
     override fun onTodoItemClicked(todo: Todo) {
         // TODO: Implement todo item click

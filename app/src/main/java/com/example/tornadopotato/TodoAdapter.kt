@@ -70,10 +70,10 @@ class TodoAdapter(private val listener: OnTodoItemClickListener) :
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(todoItem: TodoListItem.TodoItem) {
             val todo = todoItem.todo
-            binding.todoText.text = todo.title
+            binding.todoText.text = todo.name
             binding.root.setOnClickListener { listener.onTodoItemClicked(todo) }
 
-            binding.deadlineText.text = todo.date
+            binding.deadlineText.text = todo.deadline.toString()
 
             if (todo.isCompleted) {
                 binding.statusIcon.setImageResource(R.drawable.ic_check_circle)
@@ -81,7 +81,7 @@ class TodoAdapter(private val listener: OnTodoItemClickListener) :
             } else {
                 val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
                 try {
-                    val deadlineDate = sdf.parse(todo.date)
+                    val deadlineDate = sdf.parse(todo.deadline.toString())
                     if (deadlineDate != null && deadlineDate.before(Date())) {
                         binding.statusIcon.setImageResource(R.drawable.ic_cancel)
                         binding.deadlineText.setTextColor(Color.RED)
