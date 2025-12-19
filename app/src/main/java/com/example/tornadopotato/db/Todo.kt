@@ -6,9 +6,12 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "todos")
 data class Todo(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val title: String,
-    val content: String,
-    val date: String,
-    val isCompleted: Boolean,
+    val name: String,
+    val details: String,
+    val deadline: Long?,
+    val isRepeating: Boolean,
+    val repeatDays: String?,
+    val repeatTime: Boolean?,
+    val isCompleted: Boolean = false,
     val userId: Int
 )
