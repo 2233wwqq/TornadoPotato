@@ -16,14 +16,27 @@
         tools:src="@drawable/ic_check" />
 
     <TextView
+        android:id="@+id/deadline_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        tools:text="마감까지 6시간"
+        tools:textColor="@android:color/holo_orange_light"/>
+
+    <TextView
         android:id="@+id/todo_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
         app:layout_constraintStart_toEndOf="@+id/status_icon"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/deadline_text"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
-        tools:text="할 일 내용" />
+        tools:text="할 일 내용이 여기에 표시됩니다. 만약 제목이 길면 ...으로 표시됩니다." />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -5,10 +5,11 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ChatRoom::class, ChatMessage::class], version = 2)
+@Database(entities = [ChatRoom::class, ChatMessage::class, Todo::class], version = 3)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun chatRoomDao(): ChatRoomDao
     abstract fun chatMessageDao(): ChatMessageDao
+    abstract fun todoDao(): TodoDao
 
     companion object {
         @Volatile
@@ -19,9 +20,9 @@ abstract class AppDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "tornadopotato_database"
+                    "app_database"
                 )
-                .fallbackToDestructiveMigration() // 버전 변경 시 기존 데이터 삭제 후 재생성 (개발용)
+                .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance
                 instance

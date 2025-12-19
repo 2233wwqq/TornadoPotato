@@ -8,21 +8,29 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
-import android.widget.CheckBox
 import android.widget.RadioButton
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.transition.TransitionManager
 import com.example.tornadopotato.databinding.DialogAddDayTimesetBinding
 import com.example.tornadopotato.databinding.DialogAddRepeatBinding
 import com.example.tornadopotato.databinding.DialogAddTimesetBinding
 import com.example.tornadopotato.databinding.FragmentTodoBinding
 import com.example.tornadopotato.databinding.DialogAddTodoBinding
+import com.example.tornadopotato.db.AppDatabase
+import com.example.tornadopotato.db.Todo
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 class TodoFragment : Fragment() {
 
     private var _binding: FragmentTodoBinding? = null
     private val binding get() = _binding!!
+    private lateinit var todoAdapter: TodoAdapter
+    private var showNoDeadlineTodos = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -35,6 +43,9 @@ class TodoFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        setupRecyclerView()
+        observeTodos()
+
         binding.calendarViewButton.setOnClickListener {
             TransitionManager.beginDelayedTransition(binding.constraintLayout)
             binding.calendarView.visibility = if (binding.calendarView.visibility == View.VISIBLE) {
@@ -45,12 +56,85 @@ class TodoFragment : Fragment() {
         }
 
         binding.noDeadlineButton.setOnClickListener {
-            // TODO: 마감 기한 없는 과제 화면으로 전환하는 로직 구현
+            showNoDeadlineTodos = !showNoDeadlineTodos
+            observeTodos()
         }
 
         binding.fabAddTodo.setOnClickListener {
             showAddTodoDialog()
         }
+    }
+
+    private fun setupRecyclerView() {
+        todoAdapter = TodoAdapter(emptyList())
+        binding.todoRecyclerView.apply {
+            adapter = todoAdapter
+            layoutManager = LinearLayoutManager(requireContext())
+        }
+    }
+
+    private fun observeTodos() {
+        lifecycleScope.launch {
+            if (showNoDeadlineTodos) {
+                AppDatabase.getDatabase(requireContext()).todoDao().getTodosWithoutDeadline().collectLatest {
+                    val items = it.map { todo -> TodoListItem.TodoItem(todo) }
+                    todoAdapter.updateItems(items)
+                }
+            } else {
+                AppDatabase.getDatabase(requireContext()).todoDao().getTodosWithDeadline().collectLatest {
+                    val processedList = processTodos(it)
+                    todoAdapter.updateItems(processedList)
+                }
+            }
+        }
+    }
+
+    private fun processTodos(todos: List<Todo>): List<TodoListItem> {
+        val nowMillis = System.currentTimeMillis()
+
+        // Define time boundaries based on the start of the day
+        val startOfTodayCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val sevenDaysAgo = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -7) }.timeInMillis
+        val startOfTomorrow = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+        val startOf2DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 2) }.timeInMillis
+        val startOf7DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 7) }.timeInMillis
+
+        // Filter tasks into categories
+        val past = todos.filter { it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
+        val today = todos.filter { it.deadline >= nowMillis && it.deadline < startOfTomorrow }
+        val tomorrow = todos.filter { it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
+        val withinAWeek = todos.filter { it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
+        val moreThanAWeek = todos.filter { it.deadline >= startOf7DaysLater }
+
+        val result = mutableListOf<TodoListItem>()
+
+        if (past.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("지난 일"))
+            result.addAll(past.map { TodoListItem.TodoItem(it) })
+        }
+        if (today.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("오늘 할 일"))
+            result.addAll(today.map { TodoListItem.TodoItem(it) })
+        }
+        if (tomorrow.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("내일 할 일"))
+            result.addAll(tomorrow.map { TodoListItem.TodoItem(it) })
+        }
+        if (withinAWeek.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("일주일 남음"))
+            result.addAll(withinAWeek.map { TodoListItem.TodoItem(it) })
+        }
+        if (moreThanAWeek.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("일주일 이상 남음"))
+            result.addAll(moreThanAWeek.map { TodoListItem.TodoItem(it) })
+        }
+        return result
     }
 
     private fun showAddTodoDialog() {
@@ -149,7 +233,69 @@ class TodoFragment : Fragment() {
         }
 
         dialogBinding.doneButton.setOnClickListener {
-            // TODO: 입력된 정보로 할 일 추가하는 로직 구현
+            val name = dialogBinding.todoNameInput.text.toString()
+            val details = dialogBinding.todoDetailsInput.text.toString()
+            val isRepeating = dialogBinding.repeatSwitch.isChecked
+
+            var deadline: Long? = null
+            var repeatDays: String? = null
+            var repeatTime: String? = null
+
+            when {
+                dialogBinding.noDeadlineRadio.isChecked -> { /* 마감 기한 없음 */ }
+                dialogBinding.hoursRadio.isChecked -> {
+                    val hours = dialogBinding.hoursInput.text.toString().toIntOrNull() ?: 0
+                    val calendar = Calendar.getInstance()
+                    calendar.add(Calendar.HOUR_OF_DAY, hours)
+                    deadline = calendar.timeInMillis
+                }
+                dialogBinding.daysRadio.isChecked -> {
+                    val days = dialogBinding.daysInput.text.toString().toIntOrNull() ?: 0
+                    val time = dialogBinding.daysTimePickerButton.text.toString().split(":")
+                    val hour = time[0].toInt()
+                    val minute = time[1].toInt()
+                    val calendar = Calendar.getInstance()
+                    calendar.add(Calendar.DAY_OF_YEAR, days)
+                    calendar.set(Calendar.HOUR_OF_DAY, hour)
+                    calendar.set(Calendar.MINUTE, minute)
+                    deadline = calendar.timeInMillis
+                }
+                dialogBinding.directChoiceRadio.isChecked -> {
+                    val dateTimeString = dialogBinding.directChoiceDatetimeButton.text.toString()
+                    val date = dateTimeString.split(" ")[0].split("-")
+                    val time = dateTimeString.split(" ")[1].split(":")
+                    val year = date[0].toInt()
+                    val month = date[1].toInt() - 1
+                    val day = date[2].toInt()
+                    val hour = time[0].toInt()
+                    val minute = time[1].toInt()
+                    val calendar = Calendar.getInstance()
+                    calendar.set(year, month, day, hour, minute)
+                    deadline = calendar.timeInMillis
+                }
+            }
+
+            if (isRepeating) {
+                val summary = dialogBinding.repeatSummaryText.text.toString().split("\n")
+                repeatDays = summary.getOrNull(0)
+                repeatTime = summary.getOrNull(1)?.replace("마다", "")
+            }
+
+            if (name.isNotBlank()) {
+                val todo = Todo(
+                    name = name,
+                    details = details,
+                    deadline = deadline,
+                    isRepeating = isRepeating,
+                    repeatDays = repeatDays,
+                    repeatTime = repeatTime
+                )
+
+                lifecycleScope.launch {
+                    AppDatabase.getDatabase(requireContext()).todoDao().insert(todo)
+                }
+            }
+
             dialog.dismiss()
         }
 
