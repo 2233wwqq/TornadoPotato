@@ -400,35 +400,53 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
         dialog.show()
     }
 
-    private fun groupTodos(todos: List<Todo>): List<TodoListItem> {
-        val list = mutableListOf<TodoListItem>()
-        val today = Calendar.getInstance()
-        val week = Calendar.getInstance()
-        week.add(Calendar.DAY_OF_YEAR, 7)
+    private fun processTodos(todos: List<Todo>): List<TodoListItem> {
+        val nowMillis = System.currentTimeMillis()
 
-        val todayTodos = todos.filter { isSameDay(parseDate(it.date), today) && !it.isCompleted }
-        val weekTodos = todos.filter { parseDate(it.date).before(week) && !isSameDay(parseDate(it.date), today) && !it.isCompleted }
-        val otherTodos = todos.filter { parseDate(it.date).after(week) && !it.isCompleted }
-        val completedTodos = todos.filter { it.isCompleted }
-
-        if (todayTodos.isNotEmpty()) {
-            list.add(TodoListItem.HeaderItem("오늘 할 일"))
-            todayTodos.forEach { list.add(TodoListItem.TodoItem(it)) }
-        }
-        if (weekTodos.isNotEmpty()) {
-            list.add(TodoListItem.HeaderItem("이번 주 할 일"))
-            weekTodos.forEach { list.add(TodoListItem.TodoItem(it)) }
-        }
-        if (otherTodos.isNotEmpty()) {
-            list.add(TodoListItem.HeaderItem("전체 할 일"))
-            otherTodos.forEach { list.add(TodoListItem.TodoItem(it)) }
-        }
-        if (completedTodos.isNotEmpty()) {
-            list.add(TodoListItem.HeaderItem("완료된 할 일"))
-            completedTodos.forEach { list.add(TodoListItem.TodoItem(it)) }
+        // Define time boundaries based on the start of the day
+        val startOfTodayCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
 
-        return list
+        val sevenDaysAgo = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -7) }.timeInMillis
+        val startOfTomorrow = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+        val startOf2DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 2) }.timeInMillis
+        val startOf7DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 7) }.timeInMillis
+
+        // Filter tasks into categories
+
+        val past = todos.filter { it.deadline != null && it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
+        val today = todos.filter { it.deadline != null && it.deadline >= nowMillis && it.deadline < startOfTomorrow }
+        val tomorrow = todos.filter { it.deadline != null && it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
+        val withinAWeek = todos.filter { it.deadline != null && it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
+        val moreThanAWeek = todos.filter { it.deadline != null && it.deadline >= startOf7DaysLater }
+
+        val result = mutableListOf<TodoListItem>()
+
+        if (past.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("지난 일"))
+            result.addAll(past.map { TodoListItem.TodoItem(it) })
+        }
+        if (today.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("오늘 할 일"))
+            result.addAll(today.map { TodoListItem.TodoItem(it) })
+        }
+        if (tomorrow.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("내일 할 일"))
+            result.addAll(tomorrow.map { TodoListItem.TodoItem(it) })
+        }
+        if (withinAWeek.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("일주일 남음"))
+            result.addAll(withinAWeek.map { TodoListItem.TodoItem(it) })
+        }
+        if (moreThanAWeek.isNotEmpty()) {
+            result.add(TodoListItem.HeaderItem("일주일 이상 남음"))
+            result.addAll(moreThanAWeek.map { TodoListItem.TodoItem(it) })
+        }
+        return result
     }
 
     private fun parseDate(dateString: String): Calendar {
