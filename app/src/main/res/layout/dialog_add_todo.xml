@@ -41,7 +41,8 @@
         app:layout_constraintBottom_toTopOf="@id/done_button"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHeight_default="wrap">
+        app:layout_constraintHeight_default="wrap"
+        app:layout_constraintVertical_bias="0.0">
 
         <LinearLayout
             android:id="@+id/dialog_content_layout"
@@ -89,37 +90,83 @@
                     app:layout_constraintEnd_toStartOf="@id/repeat_layout"
                     app:layout_constraintHorizontal_weight="2">
 
-                    <CheckBox
-                        android:id="@+id/no_deadline_checkbox"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/deadline_type_layout"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="기한 없음"/>
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/no_deadline_radio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="기한 없음"/>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <RadioButton
+                                android:id="@+id/hours_radio"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"/>
+
+                            <EditText
+                                android:id="@+id/hours_input"
+                                android:layout_width="50dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="-16dp"
+                                android:layout_marginEnd="-10dp"
+                                android:inputType="number" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:text="시간"/>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <RadioButton
+                                android:id="@+id/days_radio"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"/>
+
+                            <EditText
+                                android:id="@+id/days_input"
+                                android:layout_width="50dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="-16dp"
+                                android:layout_marginEnd="-10dp"
+                                android:inputType="number" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:text="일"/>
+                        </LinearLayout>
+
+                        <RadioButton
+                            android:id="@+id/direct_choice_radio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="직접 선택" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:id="@+id/deadline_options_layout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <EditText
-                            android:id="@+id/hours_input"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="nn 시간 후 완료"
-                            android:inputType="number"/>
-
-                        <EditText
-                            android:id="@+id/days_input"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="nn 일 후 완료"
-                            android:inputType="number"/>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="또는"
-                            android:layout_gravity="center_horizontal"/>
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
                         <Button
                             android:id="@+id/date_picker_button"
@@ -133,7 +180,7 @@
                             style="@style/Widget.MaterialComponents.Button.TextButton"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="시간 선택 (미지정 시 23:59)"/>
+                            android:text="시간 선택"/>
                     </LinearLayout>
 
                 </LinearLayout>

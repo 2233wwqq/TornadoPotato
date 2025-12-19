@@ -1,8 +1,6 @@
 package com.example.tornadopotato
 
-import android.app.DatePickerDialog
 import android.app.Dialog
-import android.app.TimePickerDialog
 import android.graphics.Point
 import android.os.Build
 import android.os.Bundle
@@ -10,8 +8,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.RadioButton
 import androidx.fragment.app.Fragment
 import androidx.transition.TransitionManager
+import com.example.tornadopotato.databinding.DialogAddTimesetBinding
 import com.example.tornadopotato.databinding.FragmentTodoBinding
 import com.example.tornadopotato.databinding.DialogAddTodoBinding
 import java.util.Calendar
@@ -75,7 +75,7 @@ class TodoFragment : Fragment() {
 
         // Section visibility toggle with arrow rotation
         dialogBinding.periodSectionTitle.setOnClickListener {
-            TransitionManager.beginDelayedTransition(dialogBinding.dialogContentLayout)
+//            TransitionManager.beginDelayedTransition(dialogBinding.dialogContentLayout)
             val isVisible = dialogBinding.periodSectionContent.visibility == View.VISIBLE
             dialogBinding.periodSectionContent.visibility = if (isVisible) View.GONE else View.VISIBLE
             dialogBinding.periodSectionTitle.setCompoundDrawablesWithIntrinsicBounds(0, 0,
@@ -83,44 +83,50 @@ class TodoFragment : Fragment() {
         }
 
         dialogBinding.detailsSectionTitle.setOnClickListener {
-            TransitionManager.beginDelayedTransition(dialogBinding.dialogContentLayout)
+//            TransitionManager.beginDelayedTransition(dialogBinding.dialogContentLayout)
             val isVisible = dialogBinding.detailsSectionContent.visibility == View.VISIBLE
             dialogBinding.detailsSectionContent.visibility = if (isVisible) View.GONE else View.VISIBLE
             dialogBinding.detailsSectionTitle.setCompoundDrawablesWithIntrinsicBounds(0, 0,
                 if (isVisible) android.R.drawable.arrow_down_float else android.R.drawable.arrow_up_float, 0)
         }
 
-        // Handle "no deadline" checkbox
-        dialogBinding.noDeadlineCheckbox.setOnCheckedChangeListener { _, isChecked ->
-            dialogBinding.deadlineOptionsLayout.visibility = if (isChecked) View.GONE else View.VISIBLE
+        val radioButtons = listOf<RadioButton>(dialogBinding.noDeadlineRadio, dialogBinding.hoursRadio, dialogBinding.daysRadio, dialogBinding.directChoiceRadio)
+
+        fun updateRadioButtons(selected: RadioButton) {
+            radioButtons.forEach { it.isChecked = it.id == selected.id }
+            dialogBinding.deadlineOptionsLayout.visibility = if (selected.id == R.id.direct_choice_radio) View.VISIBLE else View.GONE
+            dialogBinding.hoursInput.isEnabled = selected.id == R.id.hours_radio
+            dialogBinding.daysInput.isEnabled = selected.id == R.id.days_radio
         }
 
-        val calendar = Calendar.getInstance()
+        radioButtons.forEach { button ->
+            button.setOnClickListener {
+                updateRadioButtons(button)
+                if (button.id == R.id.direct_choice_radio && button.isChecked) {
+                    showTimeSetDialog(dialogBinding)
+                }
+            }
+        }
+
+        dialogBinding.hoursInput.setOnClickListener {
+            updateRadioButtons(dialogBinding.hoursRadio)
+        }
+
+        dialogBinding.daysInput.setOnClickListener {
+            updateRadioButtons(dialogBinding.daysRadio)
+        }
+
+        // Set initial state
+        dialogBinding.noDeadlineRadio.isChecked = true
+        updateRadioButtons(dialogBinding.noDeadlineRadio)
+
 
         dialogBinding.datePickerButton.setOnClickListener {
-            val datePickerDialog = DatePickerDialog(
-                requireContext(),
-                { _, year, month, dayOfMonth ->
-                    dialogBinding.datePickerButton.text = "$year-${month + 1}-$dayOfMonth"
-                },
-                calendar.get(Calendar.YEAR),
-                calendar.get(Calendar.MONTH),
-                calendar.get(Calendar.DAY_OF_MONTH)
-            )
-            datePickerDialog.show()
+            showTimeSetDialog(dialogBinding)
         }
 
         dialogBinding.timePickerButton.setOnClickListener {
-            val timePickerDialog = TimePickerDialog(
-                requireContext(),
-                { _, hourOfDay, minute ->
-                    dialogBinding.timePickerButton.text = String.format("%02d:%02d", hourOfDay, minute)
-                },
-                calendar.get(Calendar.HOUR_OF_DAY),
-                calendar.get(Calendar.MINUTE),
-                true
-            )
-            timePickerDialog.show()
+            showTimeSetDialog(dialogBinding)
         }
 
         dialogBinding.closeButton.setOnClickListener {
@@ -129,6 +135,53 @@ class TodoFragment : Fragment() {
 
         dialogBinding.doneButton.setOnClickListener {
             // TODO: 입력된 정보로 할 일 추가하는 로직 구현
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun showTimeSetDialog(addTodoBinding: DialogAddTodoBinding) {
+        val dialogBinding = DialogAddTimesetBinding.inflate(layoutInflater)
+        val dialog = Dialog(requireContext())
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(dialogBinding.root)
+
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.DAY_OF_MONTH, 1)
+
+        var selectedYear = calendar.get(Calendar.YEAR)
+        var selectedMonth = calendar.get(Calendar.MONTH)
+        var selectedDay = calendar.get(Calendar.DAY_OF_MONTH)
+
+        dialogBinding.datePickerTimeset.date = calendar.timeInMillis
+
+        dialogBinding.datePickerTimeset.setOnDateChangeListener { _, year, month, dayOfMonth ->
+            selectedYear = year
+            selectedMonth = month
+            selectedDay = dayOfMonth
+        }
+
+        val timePicker = dialogBinding.timePickerTimeset
+        if (Build.VERSION.SDK_INT >= 23) {
+            timePicker.hour = 23
+            timePicker.minute = 59
+        } else {
+            timePicker.currentHour = 23
+            timePicker.currentMinute = 59
+        }
+
+        dialogBinding.cancelButtonTimeset.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialogBinding.okButtonTimeset.setOnClickListener {
+            val hour = if (Build.VERSION.SDK_INT >= 23) timePicker.hour else timePicker.currentHour
+            val minute = if (Build.VERSION.SDK_INT >= 23) timePicker.minute else timePicker.currentMinute
+
+            addTodoBinding.datePickerButton.text = "$selectedYear-${selectedMonth + 1}-$selectedDay"
+            addTodoBinding.timePickerButton.text = String.format("%02d:%02d", hour, minute)
+
             dialog.dismiss()
         }
 
