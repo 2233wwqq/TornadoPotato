@@ -88,7 +88,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
 
     private fun observeTodos(userId: Int) {
         database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { todos ->
-            val groupedTodos = groupTodos(todos)
+            val groupedTodos = processTodos(todos)
             todoAdapter.submitList(groupedTodos)
         }
     }
@@ -238,19 +238,23 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
             }
 
             if (name.isNotBlank()) {
-                val todo = Todo(
-                    name = name,
-                    details = details,
-                    deadline = deadline,
-                    isRepeating = isRepeating,
-                    repeatDays = repeatDays,
-                    repeatTime = repeatTime
-                    userId =
-                )
-
                 lifecycleScope.launch {
-                    AppDatabase.getDatabase(requireContext()).todoDao().insert(todo)
+                    CurrentUser.user.value?.let { user ->
+                    val todo = Todo(
+                        name = name,
+                        details = details,
+                        deadline = deadline,
+                        isRepeating = isRepeating,
+                        repeatDays = repeatDays,
+                        repeatTime = repeatTime,
+                        userId = user.userid
+                    )
                 }
+            }
+
+//                lifecycleScope.launch {
+//                    AppDatabase.getDatabase(requireContext()).todoDao().insert(todo)
+//                }
             }
 
             dialog.dismiss()
