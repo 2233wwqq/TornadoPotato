@@ -8,9 +8,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.CheckBox
 import android.widget.RadioButton
 import androidx.fragment.app.Fragment
 import androidx.transition.TransitionManager
+import com.example.tornadopotato.databinding.DialogAddDayTimesetBinding
+import com.example.tornadopotato.databinding.DialogAddRepeatBinding
 import com.example.tornadopotato.databinding.DialogAddTimesetBinding
 import com.example.tornadopotato.databinding.FragmentTodoBinding
 import com.example.tornadopotato.databinding.DialogAddTodoBinding
@@ -97,14 +100,18 @@ class TodoFragment : Fragment() {
             dialogBinding.deadlineOptionsLayout.visibility = if (selected.id == R.id.direct_choice_radio) View.VISIBLE else View.GONE
             dialogBinding.hoursInput.isEnabled = selected.id == R.id.hours_radio
             dialogBinding.daysInput.isEnabled = selected.id == R.id.days_radio
+            dialogBinding.daysTimePickerButton.visibility = if (selected.id == R.id.days_radio) View.VISIBLE else View.GONE
+
+            // 반복 기능 활성화/비활성화
+            dialogBinding.repeatSwitch.isEnabled = selected.id != R.id.direct_choice_radio
+            if (selected.id == R.id.direct_choice_radio) {
+                dialogBinding.repeatSwitch.isChecked = false
+            }
         }
 
         radioButtons.forEach { button ->
             button.setOnClickListener {
                 updateRadioButtons(button)
-                if (button.id == R.id.direct_choice_radio && button.isChecked) {
-                    showTimeSetDialog(dialogBinding)
-                }
             }
         }
 
@@ -116,18 +123,26 @@ class TodoFragment : Fragment() {
             updateRadioButtons(dialogBinding.daysRadio)
         }
 
+        dialogBinding.daysTimePickerButton.setOnClickListener {
+            showDayTimeSetDialog(dialogBinding)
+        }
+
+        dialogBinding.repeatSwitch.setOnCheckedChangeListener { _, isChecked ->
+            dialogBinding.repeatSummaryText.visibility = if (isChecked) View.VISIBLE else View.GONE
+            if(isChecked) {
+                showRepeatDialog(dialogBinding)
+            }
+        }
+
+        dialogBinding.directChoiceDatetimeButton.setOnClickListener {
+            showTimeSetDialog(dialogBinding)
+        }
+
         // Set initial state
         dialogBinding.noDeadlineRadio.isChecked = true
         updateRadioButtons(dialogBinding.noDeadlineRadio)
+        dialogBinding.daysTimePickerButton.text = "23:59"
 
-
-        dialogBinding.datePickerButton.setOnClickListener {
-            showTimeSetDialog(dialogBinding)
-        }
-
-        dialogBinding.timePickerButton.setOnClickListener {
-            showTimeSetDialog(dialogBinding)
-        }
 
         dialogBinding.closeButton.setOnClickListener {
             dialog.dismiss()
@@ -135,6 +150,36 @@ class TodoFragment : Fragment() {
 
         dialogBinding.doneButton.setOnClickListener {
             // TODO: 입력된 정보로 할 일 추가하는 로직 구현
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun showDayTimeSetDialog(addTodoBinding: DialogAddTodoBinding) {
+        val dialogBinding = DialogAddDayTimesetBinding.inflate(layoutInflater)
+        val dialog = Dialog(requireContext())
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(dialogBinding.root)
+
+        val timePicker = dialogBinding.dayTimePicker
+        if (Build.VERSION.SDK_INT >= 23) {
+            timePicker.hour = 23
+            timePicker.minute = 59
+        } else {
+            timePicker.currentHour = 23
+            timePicker.currentMinute = 59
+        }
+
+        dialogBinding.cancelButtonDayTimeset.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialogBinding.okButtonDayTimeset.setOnClickListener {
+            val hour = if (Build.VERSION.SDK_INT >= 23) timePicker.hour else timePicker.currentHour
+            val minute = if (Build.VERSION.SDK_INT >= 23) timePicker.minute else timePicker.currentMinute
+
+            addTodoBinding.daysTimePickerButton.text = String.format("%02d:%02d", hour, minute)
             dialog.dismiss()
         }
 
@@ -179,14 +224,79 @@ class TodoFragment : Fragment() {
             val hour = if (Build.VERSION.SDK_INT >= 23) timePicker.hour else timePicker.currentHour
             val minute = if (Build.VERSION.SDK_INT >= 23) timePicker.minute else timePicker.currentMinute
 
-            addTodoBinding.datePickerButton.text = "$selectedYear-${selectedMonth + 1}-$selectedDay"
-            addTodoBinding.timePickerButton.text = String.format("%02d:%02d", hour, minute)
+            addTodoBinding.directChoiceDatetimeButton.text = "$selectedYear-${selectedMonth + 1}-$selectedDay ${String.format("%02d:%02d", hour, minute)}"
 
             dialog.dismiss()
         }
 
         dialog.show()
     }
+
+    private fun showRepeatDialog(addTodoBinding: DialogAddTodoBinding) {
+        val dialogBinding = DialogAddRepeatBinding.inflate(layoutInflater)
+        val dialog = Dialog(requireContext())
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(dialogBinding.root)
+
+        val windowManager = requireActivity().windowManager
+        val width: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val windowMetrics = windowManager.currentWindowMetrics
+            width = (windowMetrics.bounds.width() * 0.9).toInt()
+        } else {
+            val display = windowManager.defaultDisplay
+            val size = Point()
+            display.getSize(size)
+            width = (size.x * 0.9).toInt()
+        }
+        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+
+        val timePicker = dialogBinding.timePickerRepeat
+        if (Build.VERSION.SDK_INT >= 23) {
+            timePicker.hour = 0
+            timePicker.minute = 0
+        } else {
+            timePicker.currentHour = 0
+            timePicker.currentMinute = 0
+        }
+
+        dialog.setOnCancelListener {
+            addTodoBinding.repeatSwitch.isChecked = false
+        }
+
+        dialogBinding.cancelButtonRepeat.setOnClickListener {
+            addTodoBinding.repeatSwitch.isChecked = false
+            dialog.dismiss()
+        }
+
+        dialogBinding.okButtonRepeat.setOnClickListener {
+            val days = mutableListOf<String>()
+            if (dialogBinding.checkMon.isChecked) days.add("월")
+            if (dialogBinding.checkTue.isChecked) days.add("화")
+            if (dialogBinding.checkWed.isChecked) days.add("수")
+            if (dialogBinding.checkThu.isChecked) days.add("목")
+            if (dialogBinding.checkFri.isChecked) days.add("금")
+            if (dialogBinding.checkSat.isChecked) days.add("토")
+            if (dialogBinding.checkSun.isChecked) days.add("일")
+
+            val hour = if (Build.VERSION.SDK_INT >= 23) timePicker.hour else timePicker.currentHour
+            val minute = if (Build.VERSION.SDK_INT >= 23) timePicker.minute else timePicker.currentMinute
+
+            val dayString = if (days.size == 7) "매일" else if(days.isEmpty()) "반복 없음" else days.joinToString(", ")
+            val summary = "$dayString\n${String.format("%02d:%02d", hour, minute)}마다"
+            addTodoBinding.repeatSummaryText.text = summary
+
+            if(days.isEmpty()){
+                addTodoBinding.repeatSwitch.isChecked = false
+            }
+
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
 
     override fun onDestroyView() {
         super.onDestroyView()
