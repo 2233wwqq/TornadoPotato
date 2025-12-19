@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.example.tornadopotato.R
+import java.util.concurrent.TimeUnit
 
 sealed class TodoListItem {
     data class HeaderItem(val title: String) : TodoListItem()
@@ -71,28 +72,58 @@ class TodoAdapter(private val listener: OnTodoItemClickListener) :
         fun bind(todoItem: TodoListItem.TodoItem) {
             val todo = todoItem.todo
             binding.todoText.text = todo.name
-            binding.root.setOnClickListener { listener.onTodoItemClicked(todo) }
 
-            binding.deadlineText.text = todo.deadline.toString()
-
-            if (todo.isCompleted) {
-                binding.statusIcon.setImageResource(R.drawable.ic_check_circle)
-                binding.deadlineText.setTextColor(Color.GRAY)
-            } else {
-                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                try {
-                    val deadlineDate = sdf.parse(todo.deadline.toString())
-                    if (deadlineDate != null && deadlineDate.before(Date())) {
-                        binding.statusIcon.setImageResource(R.drawable.ic_cancel)
-                        binding.deadlineText.setTextColor(Color.RED)
-                    } else {
-                        binding.statusIcon.setImageResource(R.drawable.ic_play_circle)
-                        binding.deadlineText.setTextColor(Color.BLACK)
-                    }
-                } catch (e: Exception) {
-                    binding.statusIcon.setImageResource(R.drawable.ic_play_circle)
-                    binding.deadlineText.setTextColor(Color.BLACK)
+            // Set status icon
+            when {
+                todo.isCompleted -> {
+                    binding.statusIcon.setImageResource(R.drawable.ic_check_circle)
                 }
+                todo.deadline != null && todo.deadline < System.currentTimeMillis() -> {
+                    binding.statusIcon.setImageResource(R.drawable.ic_cancel)
+                }
+                else -> {
+                    binding.statusIcon.setImageResource(R.drawable.ic_play_circle)
+                }
+            }
+
+            // Set deadline text and color
+            if (todo.deadline != null) {
+                val diff = todo.deadline - System.currentTimeMillis()
+                val days = TimeUnit.MILLISECONDS.toDays(diff)
+
+                if (days >= 7) {
+                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    binding.deadlineText.text = sdf.format(todo.deadline)
+                    binding.deadlineText.setTextColor(Color.BLACK)
+                } else {
+                    val hours = TimeUnit.MILLISECONDS.toHours(diff)
+                    val minutes = TimeUnit.MILLISECONDS.toMinutes(diff)
+
+                    when {
+                        days > 0 -> {
+                            binding.deadlineText.text = "마감까지 ${days}일"
+                            binding.deadlineText.setTextColor(Color.BLACK)
+                        }
+                        hours > 0 -> {
+                            binding.deadlineText.text = "마감까지 ${hours}시간"
+                            if (hours <= 6) {
+                                binding.deadlineText.setTextColor(Color.parseColor("#FFFF00")) // 옅은 노란색
+                            } else {
+                                binding.deadlineText.setTextColor(Color.BLACK)
+                            }
+                        }
+                        minutes > 0 -> {
+                            binding.deadlineText.text = "마감까지 ${minutes}분"
+                            binding.deadlineText.setTextColor(Color.parseColor("#FFC0CB")) // 옅은 붉은색
+                        }
+                        else -> {
+                            binding.deadlineText.text = "마감 지남"
+                            binding.deadlineText.setTextColor(Color.RED)
+                        }
+                    }
+                }
+            } else {
+                binding.deadlineText.text = ""
             }
         }
     }
