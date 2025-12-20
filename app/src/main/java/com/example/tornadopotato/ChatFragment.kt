@@ -128,7 +128,6 @@ class ChatFragment : Fragment() {
                             }
 
                             override fun onCancelled(error: DatabaseError) {
-                                chatRoomData.remove(roomId)
                                 updateChatRoomList()
                             }
                         })
@@ -139,7 +138,7 @@ class ChatFragment : Fragment() {
             }
 
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to load chat room list.", Toast.LENGTH_SHORT).show()
+                updateChatRoomList()
             }
         })
     }
@@ -165,7 +164,6 @@ class ChatFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        removeUserChatsListener()
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
