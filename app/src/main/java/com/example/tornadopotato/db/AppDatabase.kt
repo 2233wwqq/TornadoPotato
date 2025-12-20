@@ -5,7 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [Todo::class], version = 8) // ChatRoom 제거 및 버전 업데이트
+@Database(entities = [Todo::class], version = 9) // ChatRoom 제거 및 버전 업데이트
 abstract class AppDatabase : RoomDatabase() {
     abstract fun todoDao(): TodoDao
 

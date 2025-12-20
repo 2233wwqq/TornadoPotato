@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.graphics.Point
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,7 +26,13 @@ import com.example.tornadopotato.databinding.DialogAddTodoBinding
 import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.CurrentUser
 import com.example.tornadopotato.db.Todo
+import com.example.tornadopotato.models.ChatTask
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.ktx.database
+import com.google.firebase.ktx.Firebase
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -97,10 +104,50 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     }
 
     private fun observeTodos(userId: String) {
+        database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { localTodos ->
+            val userChatsRef = Firebase.database.reference.child("user-chats").child(userId)
+            userChatsRef.addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val chatRoomIds = snapshot.children.mapNotNull { it.key }
+                    val chatTodos = mutableListOf<Todo>()
+                    val chatTasksRef = Firebase.database.reference.child("chat-tasks")
 
-        database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { todos ->
-            val groupedTodos = processTodos(todos)
-            todoAdapter.submitList(groupedTodos)
+                    if (chatRoomIds.isEmpty()) {
+                        val combinedTodos = localTodos + chatTodos
+                        val groupedTodos = processTodos(combinedTodos)
+                        todoAdapter.submitList(groupedTodos)
+                        return
+                    }
+
+                    var roomsProcessed = 0
+                    for (roomId in chatRoomIds) {
+                        chatTasksRef.child(roomId).orderByChild("assignedTo").equalTo(userId).addValueEventListener(object : ValueEventListener {
+                            override fun onDataChange(taskSnapshot: DataSnapshot) {
+                                for (taskData in taskSnapshot.children) {
+                                    val chatTask = taskData.getValue(ChatTask::class.java)
+                                    if (chatTask != null) {
+                                        chatTodos.add(chatTask.toTodo())
+                                    }
+                                }
+                                roomsProcessed++
+                                if (roomsProcessed == chatRoomIds.size) {
+                                    val combinedTodos = localTodos + chatTodos
+                                    val groupedTodos = processTodos(combinedTodos)
+                                    todoAdapter.submitList(groupedTodos)
+                                }
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                Log.w("TodoFragment", "Failed to read chat tasks for room: $roomId", error.toException())
+                            }
+                        })
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    Log.w("TodoFragment", "Failed to read user chats.", error.toException())
+                }
+            })
         }
     }
 
