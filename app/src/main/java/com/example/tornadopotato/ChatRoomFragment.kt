@@ -1,6 +1,7 @@
 package com.example.tornadopotato
 
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -39,6 +40,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     private var chatRoomId: String = ""
     private var chatRoomName: String = ""
     private lateinit var messagesRef: DatabaseReference
+    private var messagesListener: ChildEventListener? = null
     private lateinit var friendsRef: DatabaseReference
     private lateinit var chatRoomRef: DatabaseReference
     private lateinit var chatTasksRef: DatabaseReference
@@ -95,6 +97,13 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
         navView.setNavigationItemSelectedListener(this)
     }
 
+    override fun onDestroyView() {
+        super.onDestroyView()
+        messagesListener?.let {
+            messagesRef.removeEventListener(it)
+        }
+    }
+
     private fun setupMenu() {
         val menuHost: MenuHost = requireActivity()
         menuHost.addMenuProvider(object : MenuProvider {
@@ -146,14 +155,14 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     }
 
     private fun observeMessages() {
-        messagesRef.addChildEventListener(object : ChildEventListener {
+        val messageList = mutableListOf<ChatMessage>()
+        messagesListener = messagesRef.addChildEventListener(object : ChildEventListener {
             override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
                 val message = snapshot.getValue(ChatMessage::class.java)
                 if (message != null) {
-                    val currentList = chatMessageAdapter.currentList.toMutableList()
-                    currentList.add(message)
-                    chatMessageAdapter.submitList(currentList) {
-                        recyclerView.scrollToPosition(currentList.size - 1)
+                    messageList.add(message)
+                    chatMessageAdapter.submitList(messageList.toList()) {
+                        recyclerView.scrollToPosition(messageList.size - 1)
                     }
                 }
             }
@@ -161,7 +170,9 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
             override fun onChildRemoved(snapshot: DataSnapshot) {}
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(context, "Failed to load messages.", Toast.LENGTH_SHORT).show()
+                if (context != null) {
+                    Log.w("ChatRoomFragment", "Failed to load messages: ${error.message}")
+                }
             }
         })
     }
@@ -207,7 +218,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
             }
 
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to load friends.", Toast.LENGTH_SHORT).show()
+                Log.w("ChatRoomFragment", "Failed to load friends: ${error.message}")
             }
         })
     }
@@ -253,7 +264,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to load participants.", Toast.LENGTH_SHORT).show()
+                Log.w("ChatRoomFragment", "Failed to load participants: ${error.message}")
             }
         })
     }
@@ -286,11 +297,15 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
 
         Firebase.database.reference.updateChildren(childUpdates)
             .addOnSuccessListener { 
-                Toast.makeText(requireContext(), "You have left the room.", Toast.LENGTH_SHORT).show()
-                parentFragmentManager.popBackStack()
+                if (context != null) {
+                    Toast.makeText(requireContext(), "You have left the room.", Toast.LENGTH_SHORT).show()
+                    parentFragmentManager.popBackStack()
+                }
             }
             .addOnFailureListener { 
-                Toast.makeText(requireContext(), "Failed to leave the room.", Toast.LENGTH_SHORT).show() 
+                 if (context != null) {
+                    Toast.makeText(requireContext(), "Failed to leave the room.", Toast.LENGTH_SHORT).show()
+                 } 
             }
     }
     

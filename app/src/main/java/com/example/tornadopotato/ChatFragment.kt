@@ -1,6 +1,7 @@
 package com.example.tornadopotato
 
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -21,6 +22,7 @@ import com.example.tornadopotato.db.ChatRoom
 import com.example.tornadopotato.db.CurrentUser
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.ktx.auth
+import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
@@ -33,7 +35,7 @@ class ChatFragment : Fragment() {
     private lateinit var chatRoomsRef: DatabaseReference
     private lateinit var userChatsRef: DatabaseReference
     private lateinit var chatRoomAdapter: ChatRoomAdapter
-    private var userChatsListener: ValueEventListener? = null
+    private var userChatsListener: ChildEventListener? = null
     private var currentUserId: String? = null
     private val chatRoomListeners = mutableMapOf<String, ValueEventListener>()
     private val chatRoomData = mutableMapOf<String, ChatRoom>()
@@ -91,79 +93,86 @@ class ChatFragment : Fragment() {
 
     private fun observeUser() {
         CurrentUser.user.observe(viewLifecycleOwner) { user ->
-            currentUserId = user?.uid
             removeUserChatsListener()
+            currentUserId = user?.uid
             if (user != null) {
                 observeChatRooms(user.uid)
             } else {
-                chatRoomAdapter.submitList(emptyList())
+                chatRoomData.clear()
+                updateChatRoomList()
             }
         }
     }
 
     private fun observeChatRooms(userId: String) {
-        userChatsListener = userChatsRef.child(userId).addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val roomIds = snapshot.children.mapNotNull { it.key }.toSet()
+        userChatsListener = userChatsRef.child(userId).addChildEventListener(object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val roomId = snapshot.key ?: return
 
-                val removedRooms = chatRoomData.keys.filter { it !in roomIds }
-                for (roomId in removedRooms) {
-                    chatRoomListeners[roomId]?.let { listener ->
-                        chatRoomsRef.child(roomId).removeEventListener(listener)
+                val roomListener = chatRoomsRef.child(roomId).addValueEventListener(object : ValueEventListener {
+                    override fun onDataChange(roomSnapshot: DataSnapshot) {
+                        val room = roomSnapshot.getValue(ChatRoom::class.java)
+                        if (room != null) {
+                            room.id = roomSnapshot.key
+                            chatRoomData[roomId] = room
+                        } else {
+                            chatRoomData.remove(roomId)
+                        }
+                        updateChatRoomList()
                     }
-                    chatRoomListeners.remove(roomId)
-//                    chatRoomData.remove(roomId)
-                }
 
-                for (roomId in roomIds) {
-                    if (!chatRoomData.containsKey(roomId)) {
-                        val listener = chatRoomsRef.child(roomId).addValueEventListener(object : ValueEventListener {
-                            override fun onDataChange(roomSnapshot: DataSnapshot) {
-                                val room = roomSnapshot.getValue(ChatRoom::class.java)
-                                if (room != null) {
-                                    room.id = roomSnapshot.key
-                                    chatRoomData[roomId] = room
-                                    updateChatRoomList()
-                                }
-                            }
-
-                            override fun onCancelled(error: DatabaseError) {
-                                updateChatRoomList()
-                            }
-                        })
-                        chatRoomListeners[roomId] = listener
+                    override fun onCancelled(error: DatabaseError) {
+                        Log.w("ChatFragment", "Listen failed for room $roomId: ${error.message}")
                     }
+                })
+                chatRoomListeners[roomId] = roomListener
+            }
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                val roomId = snapshot.key ?: return
+
+                chatRoomListeners[roomId]?.let {
+                    chatRoomsRef.child(roomId).removeEventListener(it)
                 }
+                chatRoomListeners.remove(roomId)
+
+                chatRoomData.remove(roomId)
                 updateChatRoomList()
             }
 
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+
             override fun onCancelled(error: DatabaseError) {
-                updateChatRoomList()
+                Log.w("ChatFragment", "Failed to observe user chats: ${error.message}")
             }
         })
     }
 
     private fun updateChatRoomList() {
-        val sortedList = chatRoomData.values.sortedByDescending { it.lastMessageTime }
+        val sortedList = chatRoomData.values.toMutableList().sortedByDescending { it.lastMessageTime }
         chatRoomAdapter.submitList(sortedList)
     }
 
     private fun removeUserChatsListener() {
-        userChatsListener?.let {
+        userChatsListener?.let { listener ->
             currentUserId?.let { uid ->
-                userChatsRef.child(uid).removeEventListener(it)
+                userChatsRef.child(uid).removeEventListener(listener)
             }
-            userChatsListener = null
         }
+        userChatsListener = null
+
         chatRoomListeners.forEach { (roomId, listener) ->
             chatRoomsRef.child(roomId).removeEventListener(listener)
         }
         chatRoomListeners.clear()
+
         chatRoomData.clear()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        removeUserChatsListener()
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
@@ -204,7 +213,7 @@ class ChatFragment : Fragment() {
 
         val participants = mapOf(user.uid to true)
         val newRoom = ChatRoom(
-            name = name, 
+            name = name,
             participants = participants,
             lastMessageTime = System.currentTimeMillis()
         )
@@ -216,11 +225,13 @@ class ChatFragment : Fragment() {
 
         Firebase.database.reference.updateChildren(childUpdates)
             .addOnSuccessListener {
-                val message = getString(R.string.chat_room_created_toast, name)
-                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                if (context != null) {
+                    val message = getString(R.string.chat_room_created_toast, name)
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                }
             }
-            .addOnFailureListener {
-                Toast.makeText(requireContext(), "Failed to create chat room.", Toast.LENGTH_SHORT).show()
+            .addOnFailureListener { e ->
+                Log.w("ChatFragment", "Failed to create chat room", e)
             }
     }
 }
