@@ -31,13 +31,13 @@ class FriendFragment : Fragment() {
     private lateinit var friendAdapter: FriendAdapter
     private lateinit var usersRef: DatabaseReference
     private lateinit var friendsRef: DatabaseReference
+    private var friendsListener: ValueEventListener? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
         usersRef = Firebase.database.reference.child("users")
-        // The friendsRef will be initialized in onViewCreated when the user is available
         return inflater.inflate(R.layout.fragment_friend, container, false)
     }
 
@@ -49,12 +49,18 @@ class FriendFragment : Fragment() {
 
         val currentUser = Firebase.auth.currentUser
         if (currentUser == null) {
-            // Handle not logged in state
             Toast.makeText(requireContext(), "Please log in to see friends", Toast.LENGTH_SHORT).show()
             return
         }
         friendsRef = Firebase.database.reference.child("friends").child(currentUser.uid)
         observeFriends()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        friendsListener?.let {
+            friendsRef.removeEventListener(it)
+        }
     }
 
     private fun setupMenu() {
@@ -112,23 +118,29 @@ class FriendFragment : Fragment() {
                         if (friendUid != null && friendInfo != null) {
                             friendsRef.child(friendUid).setValue(friendInfo.nickname) // Store nickname for easy access
                                 .addOnSuccessListener {
-                                    Toast.makeText(requireContext(), "${friendInfo.nickname} added as a friend.", Toast.LENGTH_SHORT).show()
+                                    if (isAdded) { // Check if fragment is still added
+                                        Toast.makeText(requireContext(), "${friendInfo.nickname} added as a friend.", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                         }
                     }
                 } else {
-                    Toast.makeText(requireContext(), "User not found.", Toast.LENGTH_SHORT).show()
+                    if (isAdded) {
+                        Toast.makeText(requireContext(), "User not found.", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
 
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to find user.", Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Failed to find user.", Toast.LENGTH_SHORT).show()
+                }
             }
         })
     }
 
     private fun observeFriends() {
-        friendsRef.addValueEventListener(object : ValueEventListener {
+        friendsListener = friendsRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val friendList = mutableListOf<Friend>()
                 for (friendSnapshot in snapshot.children) {
@@ -143,7 +155,9 @@ class FriendFragment : Fragment() {
             }
 
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to load friends.", Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Failed to load friends.", Toast.LENGTH_SHORT).show()
+                }
             }
         })
     }
