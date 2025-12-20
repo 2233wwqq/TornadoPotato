@@ -13,15 +13,19 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.example.tornadopotato.db.CurrentUser
+import com.example.tornadopotato.models.UserInfo
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.ktx.auth
 import com.google.firebase.auth.ktx.userProfileChangeRequest
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ktx.database
 import com.google.firebase.ktx.Firebase
 
 class SettingFragment : Fragment() {
 
     private lateinit var auth: FirebaseAuth
+    private lateinit var usersRef: DatabaseReference
     private lateinit var loginLayout: LinearLayout
     private lateinit var logoutLayout: LinearLayout
     private lateinit var nicknameTextView: TextView
@@ -33,6 +37,7 @@ class SettingFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         auth = Firebase.auth
+        usersRef = Firebase.database.reference.child("users")
         return inflater.inflate(R.layout.fragment_setting, container, false)
     }
 
@@ -131,13 +136,16 @@ class SettingFragment : Fragment() {
             auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(requireActivity()) { task ->
                     if (task.isSuccessful) {
-                        val user = auth.currentUser
+                        val user = auth.currentUser!!
                         val profileUpdates = userProfileChangeRequest {
                             displayName = nickname
                         }
-                        user?.updateProfile(profileUpdates)?.addOnCompleteListener { 
-                            Toast.makeText(requireContext(), "Registration successful", Toast.LENGTH_SHORT).show()
-                            dialog.dismiss()
+                        user.updateProfile(profileUpdates).addOnCompleteListener { 
+                            val userInfo = UserInfo(email, nickname)
+                            usersRef.child(user.uid).setValue(userInfo).addOnCompleteListener {
+                                Toast.makeText(requireContext(), "Registration successful", Toast.LENGTH_SHORT).show()
+                                dialog.dismiss()
+                            }
                         }
                     } else {
                         Log.e(TAG, "createUserWithEmail:failure", task.exception)

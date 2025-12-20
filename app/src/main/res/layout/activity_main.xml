@@ -40,17 +40,6 @@
                 android:orientation="horizontal">
 
                 <ImageButton
-                    android:id="@+id/addButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="추가"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_add"
-                    app:tint="#FFFFFF"
-                    android:visibility="gone"/>
-
-                <ImageButton
                     android:id="@+id/menuButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

@@ -2,12 +2,18 @@ package com.example.tornadopotato
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.MenuHost
+import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -39,8 +45,28 @@ class ChatFragment : Fragment() {
         
         chatRoomsRef = Firebase.database.reference.child("chat_rooms")
 
+        setupMenu()
         setupRecyclerView(view)
         observeUser()
+    }
+
+    private fun setupMenu() {
+        val menuHost: MenuHost = requireActivity()
+        menuHost.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menuInflater.inflate(R.menu.chat_fragment_menu, menu)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                return when (menuItem.itemId) {
+                    R.id.action_add_chat_room -> {
+                        showAddChatRoomDialog()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
 
     private fun setupRecyclerView(view: View) {
@@ -100,7 +126,7 @@ class ChatFragment : Fragment() {
         }
     }
 
-    fun showAddChatRoomDialog() {
+    private fun showAddChatRoomDialog() {
         val user = Firebase.auth.currentUser
         if (user == null) {
             Toast.makeText(requireContext(), "Please log in to create a chat room", Toast.LENGTH_SHORT).show()
