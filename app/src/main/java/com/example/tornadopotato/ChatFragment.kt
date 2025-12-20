@@ -8,21 +8,24 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.ChatRoom
 import com.example.tornadopotato.db.CurrentUser
 import com.google.firebase.auth.ktx.auth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.ktx.database
 import com.google.firebase.ktx.Firebase
-import kotlinx.coroutines.launch
 
 class ChatFragment : Fragment() {
 
-    private val database by lazy { AppDatabase.getDatabase(requireContext()) }
+    private lateinit var chatRoomsRef: DatabaseReference
     private lateinit var chatRoomAdapter: ChatRoomAdapter
+    private val chatRoomList = mutableListOf<ChatRoom>()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -34,6 +37,8 @@ class ChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
+        chatRoomsRef = Firebase.database.reference.child("chat_rooms")
+
         setupRecyclerView(view)
         observeUser()
     }
@@ -62,21 +67,37 @@ class ChatFragment : Fragment() {
     }
 
     private fun observeChatRooms(userId: String) {
-        database.chatRoomDao().getAllChatRooms(userId).observe(viewLifecycleOwner) { chatRooms ->
-            chatRoomAdapter.submitList(chatRooms)
-        }
+        chatRoomsRef.orderByChild("userId").equalTo(userId).addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                chatRoomList.clear()
+                for (roomSnapshot in snapshot.children) {
+                    val room = roomSnapshot.getValue(ChatRoom::class.java)
+                    if (room != null) {
+                        room.id = roomSnapshot.key
+                        chatRoomList.add(room)
+                    }
+                }
+                chatRoomAdapter.submitList(chatRoomList.toList())
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(requireContext(), "Failed to load chat rooms.", Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
         val message = getString(R.string.chat_room_enter_toast, chatRoom.name)
         Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
         
-        val chatRoomFragment = ChatRoomFragment.newInstance(chatRoom.id, chatRoom.name)
+        val chatRoomFragment = chatRoom.id?.let { ChatRoomFragment.newInstance(it, chatRoom.name) }
         
-        parentFragmentManager.beginTransaction()
-            .replace(R.id.fragmentContainer, chatRoomFragment)
-            .addToBackStack(null)
-            .commit()
+        if (chatRoomFragment != null) {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, chatRoomFragment)
+                .addToBackStack(null)
+                .commit()
+        }
     }
 
     fun showAddChatRoomDialog() {
@@ -103,11 +124,9 @@ class ChatFragment : Fragment() {
     }
 
     private fun createChatRoom(name: String, userId: String) {
-        lifecycleScope.launch {
-            val newRoom = ChatRoom(name = name, userId = userId)
-            database.chatRoomDao().insert(newRoom)
-            val message = getString(R.string.chat_room_created_toast, name)
-            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-        }
+        val newRoom = ChatRoom(name = name, userId = userId)
+        chatRoomsRef.push().setValue(newRoom)
+        val message = getString(R.string.chat_room_created_toast, name)
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
     }
 }

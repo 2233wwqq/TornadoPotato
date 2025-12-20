@@ -20,7 +20,7 @@ import com.google.firebase.ktx.Firebase
 
 class ChatRoomFragment : Fragment() {
 
-    private var chatRoomId: Int = 0
+    private var chatRoomId: String = ""
     private var chatRoomName: String = ""
     private lateinit var messagesRef: DatabaseReference
     private lateinit var chatMessageAdapter: ChatMessageAdapter
@@ -31,7 +31,7 @@ class ChatRoomFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let {
-            chatRoomId = it.getInt(ARG_CHAT_ROOM_ID)
+            chatRoomId = it.getString(ARG_CHAT_ROOM_ID) ?: ""
             chatRoomName = it.getString(ARG_CHAT_ROOM_NAME) ?: ""
         }
     }
@@ -46,7 +46,7 @@ class ChatRoomFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        messagesRef = Firebase.database.reference.child("chat_messages").child(chatRoomId.toString())
+        messagesRef = Firebase.database.reference.child("chat_messages").child(chatRoomId)
         (activity as? MainActivity)?.changeToolbarTitle(chatRoomName)
 
         messageInput = view.findViewById(R.id.messageInput)
@@ -117,10 +117,10 @@ class ChatRoomFragment : Fragment() {
         private const val ARG_CHAT_ROOM_NAME = "chat_room_name"
 
         @JvmStatic
-        fun newInstance(chatRoomId: Int, chatRoomName: String) =
+        fun newInstance(chatRoomId: String, chatRoomName: String) =
             ChatRoomFragment().apply {
                 arguments = Bundle().apply {
-                    putInt(ARG_CHAT_ROOM_ID, chatRoomId)
+                    putString(ARG_CHAT_ROOM_ID, chatRoomId)
                     putString(ARG_CHAT_ROOM_NAME, chatRoomName)
                 }
             }

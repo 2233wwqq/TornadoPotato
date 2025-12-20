@@ -2,6 +2,7 @@ package com.example.tornadopotato
 
 import android.app.AlertDialog
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +25,8 @@ class SettingFragment : Fragment() {
     private lateinit var loginLayout: LinearLayout
     private lateinit var logoutLayout: LinearLayout
     private lateinit var nicknameTextView: TextView
+
+    private val TAG = "SettingFragment"
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -60,6 +63,7 @@ class SettingFragment : Fragment() {
                     if (task.isSuccessful) {
                         Toast.makeText(requireContext(), "Login successful", Toast.LENGTH_SHORT).show()
                     } else {
+                        Log.e(TAG, "signInWithEmail:failure", task.exception)
                         Toast.makeText(requireContext(), "Authentication failed.", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -136,6 +140,7 @@ class SettingFragment : Fragment() {
                             dialog.dismiss()
                         }
                     } else {
+                        Log.e(TAG, "createUserWithEmail:failure", task.exception)
                         Toast.makeText(requireContext(), "Registration failed: ${task.exception?.message}", Toast.LENGTH_LONG).show()
                     }
                 }
