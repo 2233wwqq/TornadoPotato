@@ -1,12 +1,15 @@
 package com.example.tornadopotato.db
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import com.google.firebase.database.Exclude
+import com.google.firebase.database.IgnoreExtraProperties
 
-@Entity(tableName = "chat_rooms")
+@IgnoreExtraProperties
 data class ChatRoom(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,
-    val lastMessage: String = "",
-    val userId: Int
-)
+    var name: String = "",
+    var lastMessage: String = "",
+    var lastMessageTime: Long = 0,
+    var participants: Map<String, Boolean> = emptyMap()
+) {
+    @Exclude
+    var id: String? = null
+}

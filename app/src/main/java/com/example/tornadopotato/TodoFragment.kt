@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.graphics.Point
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,7 +26,13 @@ import com.example.tornadopotato.databinding.DialogAddTodoBinding
 import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.CurrentUser
 import com.example.tornadopotato.db.Todo
+import com.example.tornadopotato.models.ChatTask
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.ktx.database
+import com.google.firebase.ktx.Firebase
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -39,7 +46,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     private lateinit var todoAdapter: TodoAdapter
     private lateinit var calendarView: CalendarView
 
-    private var showNoDeadlineTodos: Boolean = false
+    private var showNoDeadlineTodos: Boolean = true
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -89,19 +96,97 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     private fun observeUser() {
         CurrentUser.user.observe(viewLifecycleOwner) { user ->
             if (user != null) {
-                observeTodos(user.userid)
+                observeTodos(user.uid)
             } else {
                 todoAdapter.submitList(emptyList())
             }
         }
     }
 
-    private fun observeTodos(userId: Int) {
+    private fun observeTodos(userId: String) {
+        database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { localTodos ->
+            val userChatsRef = Firebase.database.reference.child("user-chats").child(userId)
+            userChatsRef.addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val chatRoomIds = snapshot.children.mapNotNull { it.key }
+                    val chatTodos = mutableListOf<Todo>()
 
-        database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { todos ->
-            val groupedTodos = processTodos(todos)
-            todoAdapter.submitList(groupedTodos)
+                    if (chatRoomIds.isEmpty()) {
+                        val combinedTodos = localTodos + chatTodos
+                        val groupedTodos = processTodos(combinedTodos)
+                        todoAdapter.submitList(groupedTodos)
+                        return
+                    }
+
+                    var roomsToProcess = chatRoomIds.size
+                    for (roomId in chatRoomIds) {
+                        val chatRoomRef = Firebase.database.reference.child("chat_rooms").child(roomId)
+                        chatRoomRef.addListenerForSingleValueEvent(object : ValueEventListener {
+                            override fun onDataChange(chatRoomSnapshot: DataSnapshot) {
+                                val chatRoomName = chatRoomSnapshot.child("name").getValue(String::class.java) ?: "Unknown Room"
+                                val chatTasksRef = Firebase.database.reference.child("chat-tasks").child(roomId)
+                                chatTasksRef.orderByChild("assignedTo").equalTo(userId).addValueEventListener(object : ValueEventListener {
+                                    override fun onDataChange(taskSnapshot: DataSnapshot) {
+                                        for (taskData in taskSnapshot.children) {
+                                            val chatTask = taskData.getValue(ChatTask::class.java)
+                                            if (chatTask != null) {
+                                                chatTodos.add(chatTask.toTodo(roomId, chatRoomName))
+                                            }
+                                        }
+                                        roomsToProcess--
+                                        if (roomsToProcess == 0) {
+                                            val combinedTodos = localTodos + chatTodos
+                                            val groupedTodos = processTodos(combinedTodos)
+                                            todoAdapter.submitList(groupedTodos)
+                                        }
+                                    }
+
+                                    override fun onCancelled(error: DatabaseError) {
+                                        Log.w("TodoFragment", "Failed to read chat tasks for room: $roomId", error.toException())
+                                    }
+                                })
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                Log.w("TodoFragment", "Failed to read chat room name for room: $roomId", error.toException())
+                                roomsToProcess--
+                                if (roomsToProcess == 0) {
+                                    val combinedTodos = localTodos + chatTodos
+                                    val groupedTodos = processTodos(combinedTodos)
+                                    todoAdapter.submitList(groupedTodos)
+                                }
+                            }
+                        })
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    Log.w("TodoFragment", "Failed to read user chats.", error.toException())
+                }
+            })
         }
+    }
+
+    override fun onTodoItemClicked(todo: Todo) {
+        val deadlineText = if (todo.deadline != null) {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            sdf.format(todo.deadline)
+        } else {
+            "지정되지 않음"
+        }
+
+        var message = "완료 일/시간: $deadlineText\n"
+            .plus("세부사항: ${todo.details}\n")
+
+        if (todo.isFromChat) {
+            message += "From: ${todo.chatRoomName}"
+        }
+
+        AlertDialog.Builder(requireContext())
+            .setTitle(todo.name)
+            .setMessage(message)
+            .setPositiveButton("닫기", null)
+            .show()
     }
 
     private fun showAddTodoDialog() {
@@ -258,7 +343,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
                             isRepeating = isRepeating,
                             repeatDays = repeatDays,
                             repeatTime = repeatTime,
-                            userId = user.userid
+                            userId = user.uid
                         )
                         database.todoDao().insert(todo)
                     }
@@ -470,10 +555,5 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
 
 
         return result
-    }
-
-
-    override fun onTodoItemClicked(todo: Todo) {
-        // TODO: Implement todo item click
     }
 }

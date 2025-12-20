@@ -2,18 +2,23 @@ package com.example.tornadopotato.db
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 
 object CurrentUser {
-    private val _user = MutableLiveData<User?>()
-    val user: LiveData<User?> = _user
+    private val auth = FirebaseAuth.getInstance()
+    private val _user = MutableLiveData<FirebaseUser?>()
+    val user: LiveData<FirebaseUser?> = _user
 
-    fun login(user: User) {
-        _user.postValue(user)
+    private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        _user.postValue(firebaseAuth.currentUser)
     }
 
-    fun logout() {
-        _user.postValue(null)
+    init {
+        auth.addAuthStateListener(authStateListener)
+        // Set initial value
+        _user.postValue(auth.currentUser)
     }
 
-    fun isLoggedIn(): Boolean = _user.value != null
+    fun isLoggedIn(): Boolean = auth.currentUser != null
 }

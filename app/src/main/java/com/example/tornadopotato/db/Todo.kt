@@ -12,6 +12,9 @@ data class Todo(
     val isRepeating: Boolean = false,
     val repeatDays: String? = null, // "월,화,수"
     val repeatTime: String? = null, // "HH:mm"
-    val isCompleted: Boolean = false,
-    val userId: Int
+    var isCompleted: Boolean = false,
+    val userId: String,
+    val isFromChat: Boolean = false,
+    val chatRoomId: String? = null,
+    val chatRoomName: String? = null
 )

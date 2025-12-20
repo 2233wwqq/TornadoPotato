@@ -1,59 +1,150 @@
 package com.example.tornadopotato
 
 import android.os.Bundle
-import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.MenuHost
+import androidx.core.view.MenuProvider
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.example.tornadopotato.models.Friend
+import com.example.tornadopotato.models.UserInfo
+import com.google.firebase.auth.ktx.auth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.ktx.database
+import com.google.firebase.ktx.Firebase
 
-// TODO: Rename parameter arguments, choose names that match
-// the fragment initialization parameters, e.g. ARG_ITEM_NUMBER
-private const val ARG_PARAM1 = "param1"
-private const val ARG_PARAM2 = "param2"
-
-/**
- * A simple [Fragment] subclass.
- * Use the [FriendFragment.newInstance] factory method to
- * create an instance of this fragment.
- */
 class FriendFragment : Fragment() {
-    // TODO: Rename and change types of parameters
-    private var param1: String? = null
-    private var param2: String? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        arguments?.let {
-            param1 = it.getString(ARG_PARAM1)
-            param2 = it.getString(ARG_PARAM2)
-        }
-    }
+    private lateinit var friendAdapter: FriendAdapter
+    private lateinit var usersRef: DatabaseReference
+    private lateinit var friendsRef: DatabaseReference
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
+        usersRef = Firebase.database.reference.child("users")
+        // The friendsRef will be initialized in onViewCreated when the user is available
         return inflater.inflate(R.layout.fragment_friend, container, false)
     }
 
-    companion object {
-        /**
-         * Use this factory method to create a new instance of
-         * this fragment using the provided parameters.
-         *
-         * @param param1 Parameter 1.
-         * @param param2 Parameter 2.
-         * @return A new instance of fragment FriendFragment.
-         */
-        // TODO: Rename and change types and number of parameters
-        @JvmStatic
-        fun newInstance(param1: String, param2: String) =
-            FriendFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_PARAM1, param1)
-                    putString(ARG_PARAM2, param2)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        setupMenu()
+        setupRecyclerView(view)
+
+        val currentUser = Firebase.auth.currentUser
+        if (currentUser == null) {
+            // Handle not logged in state
+            Toast.makeText(requireContext(), "Please log in to see friends", Toast.LENGTH_SHORT).show()
+            return
+        }
+        friendsRef = Firebase.database.reference.child("friends").child(currentUser.uid)
+        observeFriends()
+    }
+
+    private fun setupMenu() {
+        val menuHost: MenuHost = requireActivity()
+        menuHost.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menuInflater.inflate(R.menu.friend_fragment_menu, menu)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                return when (menuItem.itemId) {
+                    R.id.action_add_friend -> {
+                        showAddFriendDialog()
+                        true
+                    }
+                    else -> false
                 }
             }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+    }
+
+    private fun setupRecyclerView(view: View) {
+        val recyclerView: RecyclerView = view.findViewById(R.id.friend_recycler_view)
+        friendAdapter = FriendAdapter()
+        recyclerView.apply {
+            layoutManager = LinearLayoutManager(context)
+            adapter = friendAdapter
+        }
+    }
+
+    private fun showAddFriendDialog() {
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.add_friend, null)
+        val emailInput = dialogView.findViewById<EditText>(R.id.friend_email_input)
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("Add Friend")
+            .setView(dialogView)
+            .setPositiveButton("Add") { _, _ ->
+                val email = emailInput.text.toString()
+                if (email.isNotBlank()) {
+                    findUserAndAddFriend(email)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun findUserAndAddFriend(email: String) {
+        usersRef.orderByChild("email").equalTo(email).addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (snapshot.exists()) {
+                    for (userSnapshot in snapshot.children) {
+                        val friendUid = userSnapshot.key
+                        val friendInfo = userSnapshot.getValue(UserInfo::class.java)
+                        if (friendUid != null && friendInfo != null) {
+                            friendsRef.child(friendUid).setValue(friendInfo.nickname) // Store nickname for easy access
+                                .addOnSuccessListener {
+                                    Toast.makeText(requireContext(), "${friendInfo.nickname} added as a friend.", Toast.LENGTH_SHORT).show()
+                                }
+                        }
+                    }
+                } else {
+                    Toast.makeText(requireContext(), "User not found.", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(requireContext(), "Failed to find user.", Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    private fun observeFriends() {
+        friendsRef.addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val friendList = mutableListOf<Friend>()
+                for (friendSnapshot in snapshot.children) {
+                    val friendUid = friendSnapshot.key
+                    val friendNickname = friendSnapshot.getValue(String::class.java)
+                    if (friendUid != null && friendNickname != null) {
+                        val friend = Friend(friendNickname).apply { uid = friendUid }
+                        friendList.add(friend)
+                    }
+                }
+                friendAdapter.submitList(friendList)
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(requireContext(), "Failed to load friends.", Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 }

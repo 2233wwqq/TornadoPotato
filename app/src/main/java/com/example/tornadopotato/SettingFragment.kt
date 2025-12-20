@@ -2,6 +2,7 @@ package com.example.tornadopotato
 
 import android.app.AlertDialog
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,24 +12,32 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
-import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.CurrentUser
-import com.example.tornadopotato.db.User
-import kotlinx.coroutines.launch
+import com.example.tornadopotato.models.UserInfo
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.ktx.auth
+import com.google.firebase.auth.ktx.userProfileChangeRequest
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ktx.database
+import com.google.firebase.ktx.Firebase
 
 class SettingFragment : Fragment() {
 
-    private lateinit var db: AppDatabase
+    private lateinit var auth: FirebaseAuth
+    private lateinit var usersRef: DatabaseReference
     private lateinit var loginLayout: LinearLayout
     private lateinit var logoutLayout: LinearLayout
     private lateinit var nicknameTextView: TextView
+
+    private val TAG = "SettingFragment"
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        db = AppDatabase.getDatabase(requireContext())
+        auth = Firebase.auth
+        usersRef = Firebase.database.reference.child("users")
         return inflater.inflate(R.layout.fragment_setting, container, false)
     }
 
@@ -46,23 +55,23 @@ class SettingFragment : Fragment() {
         val logoutButton: Button = view.findViewById(R.id.logout_button)
 
         loginButton.setOnClickListener {
-            val id = idInput.text.toString()
+            val email = idInput.text.toString()
             val password = passwordInput.text.toString()
 
-            if (id.isEmpty() || password.isEmpty()) {
-                Toast.makeText(requireContext(), "Please enter ID and password", Toast.LENGTH_SHORT).show()
+            if (email.isEmpty() || password.isEmpty()) {
+                Toast.makeText(requireContext(), "Please enter email and password", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            lifecycleScope.launch {
-                val user = db.userDao().getUserById(id)
-                if (user != null && user.pass == password) {
-                    CurrentUser.login(user)
-                    Toast.makeText(requireContext(), "Login successful", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(requireContext(), "Invalid ID or password", Toast.LENGTH_SHORT).show()
+            auth.signInWithEmailAndPassword(email, password)
+                .addOnCompleteListener(requireActivity()) { task ->
+                    if (task.isSuccessful) {
+                        Toast.makeText(requireContext(), "Login successful", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Log.e(TAG, "signInWithEmail:failure", task.exception)
+                        Toast.makeText(requireContext(), "Authentication failed.", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            }
         }
 
         registerButton.setOnClickListener {
@@ -70,7 +79,7 @@ class SettingFragment : Fragment() {
         }
 
         logoutButton.setOnClickListener {
-            CurrentUser.logout()
+            auth.signOut()
         }
 
         CurrentUser.user.observe(viewLifecycleOwner) {
@@ -78,11 +87,11 @@ class SettingFragment : Fragment() {
         }
     }
 
-    private fun updateUi(user: User?) {
+    private fun updateUi(user: FirebaseUser?) {
         if (user != null) {
             loginLayout.visibility = View.GONE
             logoutLayout.visibility = View.VISIBLE
-            nicknameTextView.text = "Welcome, ${user.name}"
+            nicknameTextView.text = "Welcome, ${user.displayName ?: user.email}"
         } else {
             loginLayout.visibility = View.VISIBLE
             logoutLayout.visibility = View.GONE
@@ -109,12 +118,12 @@ class SettingFragment : Fragment() {
         }
 
         confirmButton.setOnClickListener {
-            val id = idInput.text.toString()
+            val email = idInput.text.toString()
             val password = passwordInput.text.toString()
             val passwordConfirm = passwordConfirmInput.text.toString()
             val nickname = nicknameInput.text.toString()
 
-            if (id.isEmpty() || password.isEmpty() || passwordConfirm.isEmpty() || nickname.isEmpty()) {
+            if (email.isEmpty() || password.isEmpty() || passwordConfirm.isEmpty() || nickname.isEmpty()) {
                 Toast.makeText(requireContext(), "Please fill in all fields", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
@@ -124,18 +133,25 @@ class SettingFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            lifecycleScope.launch {
-                val existingUser = db.userDao().getUserById(id)
-                if (existingUser != null) {
-                    Toast.makeText(requireContext(), "User with this ID already exists", Toast.LENGTH_SHORT).show()
-                    return@launch
+            auth.createUserWithEmailAndPassword(email, password)
+                .addOnCompleteListener(requireActivity()) { task ->
+                    if (task.isSuccessful) {
+                        val user = auth.currentUser!!
+                        val profileUpdates = userProfileChangeRequest {
+                            displayName = nickname
+                        }
+                        user.updateProfile(profileUpdates).addOnCompleteListener { 
+                            val userInfo = UserInfo(email, nickname)
+                            usersRef.child(user.uid).setValue(userInfo).addOnCompleteListener {
+                                Toast.makeText(requireContext(), "Registration successful", Toast.LENGTH_SHORT).show()
+                                dialog.dismiss()
+                            }
+                        }
+                    } else {
+                        Log.e(TAG, "createUserWithEmail:failure", task.exception)
+                        Toast.makeText(requireContext(), "Registration failed: ${task.exception?.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
-
-                val user = User(id = id, pass = password, name = nickname)
-                db.userDao().insertUser(user)
-                Toast.makeText(requireContext(), "Registration successful", Toast.LENGTH_SHORT).show()
-                dialog.dismiss()
-            }
         }
 
         dialog.show()

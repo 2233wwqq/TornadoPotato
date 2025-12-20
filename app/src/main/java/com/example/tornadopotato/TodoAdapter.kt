@@ -69,9 +69,14 @@ class TodoAdapter(private val listener: OnTodoItemClickListener) :
         private val binding: ItemTodoBinding,
         private val listener: OnTodoItemClickListener
     ) : RecyclerView.ViewHolder(binding.root) {
+
         fun bind(todoItem: TodoListItem.TodoItem) {
             val todo = todoItem.todo
             binding.todoText.text = todo.name
+
+            itemView.setOnClickListener {
+                listener.onTodoItemClicked(todo)
+            }
 
             // Set status icon
             when {
