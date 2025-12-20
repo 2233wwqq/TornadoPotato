@@ -240,21 +240,18 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
             if (name.isNotBlank()) {
                 lifecycleScope.launch {
                     CurrentUser.user.value?.let { user ->
-                    val todo = Todo(
-                        name = name,
-                        details = details,
-                        deadline = deadline,
-                        isRepeating = isRepeating,
-                        repeatDays = repeatDays,
-                        repeatTime = repeatTime,
-                        userId = user.userid
-                    )
+                        val todo = Todo(
+                            name = name,
+                            details = details,
+                            deadline = deadline,
+                            isRepeating = isRepeating,
+                            repeatDays = repeatDays,
+                            repeatTime = repeatTime,
+                            userId = user.userid
+                        )
+                        database.todoDao().insert(todo)
+                    }
                 }
-            }
-
-//                lifecycleScope.launch {
-//                    AppDatabase.getDatabase(requireContext()).todoDao().insert(todo)
-//                }
             }
 
             dialog.dismiss()
