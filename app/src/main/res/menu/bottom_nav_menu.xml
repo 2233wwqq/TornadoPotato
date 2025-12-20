@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_friend"
+        android:icon="@drawable/ic_menu"
+        android:title="@string/nav_friend" />
+    <item
+        android:id="@+id/nav_chat"
+        android:icon="@drawable/ic_menu"
+        android:title="@string/nav_chat" />
+    <item
+        android:id="@+id/nav_todo"
+        android:icon="@drawable/ic_menu"
+        android:title="@string/nav_todo" />
+    <item
+        android:id="@+id/nav_setting"
+        android:icon="@drawable/ic_menu"
+        android:title="@string/nav_setting" />
+</menu>
