@@ -12,7 +12,9 @@ data class Todo(
     val isRepeating: Boolean = false,
     val repeatDays: String? = null, // "월,화,수"
     val repeatTime: String? = null, // "HH:mm"
-    val isCompleted: Boolean = false,
+    var isCompleted: Boolean = false,
     val userId: String,
-    val isFromChat: Boolean = false // 이 작업이 채팅에서 왔는지 여부
+    val isFromChat: Boolean = false,
+    val chatRoomId: String? = null,
+    val chatRoomName: String? = null
 )

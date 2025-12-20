@@ -50,7 +50,9 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.ValueEventListener
 import com.google.firebase.database.ktx.database
 import com.google.firebase.ktx.Firebase
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 
 class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedListener {
 
@@ -322,12 +324,14 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
                     return
                 }
 
-                val taskInfo = tasks.map { "${it.name} (담당자: ${it.assignedToName})" }
+                val taskInfo = tasks.map { it.name }
                 val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, taskInfo)
 
                 AlertDialog.Builder(requireContext())
                     .setTitle("이 방의 작업 목록")
-                    .setAdapter(adapter, null)
+                    .setAdapter(adapter) { _, which ->
+                        showTaskDetailDialog(tasks[which])
+                    }
                     .setPositiveButton("닫기", null)
                     .show()
             }
@@ -336,6 +340,25 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
                 Log.w("ChatRoomFragment", "Failed to load tasks: ${error.message}")
             }
         })
+    }
+
+    private fun showTaskDetailDialog(task: ChatTask) {
+        val deadlineText = if (task.deadline != null) {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            sdf.format(task.deadline)
+        } else {
+            "지정되지 않음"
+        }
+
+        val message = "완료 일/시간: $deadlineText\n"
+            .plus("세부사항: ${task.details}\n")
+            .plus("담당자: ${task.assignedToName}")
+
+        AlertDialog.Builder(requireContext())
+            .setTitle(task.name)
+            .setMessage(message)
+            .setPositiveButton("닫기", null)
+            .show()
     }
 
     private fun showLeaveRoomConfirmationDialog(){

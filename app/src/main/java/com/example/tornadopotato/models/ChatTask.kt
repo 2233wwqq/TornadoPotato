@@ -37,7 +37,7 @@ data class ChatTask(
         )
     }
 
-    fun toTodo(): Todo {
+    fun toTodo(chatRoomId: String, chatRoomName: String): Todo {
         return Todo(
             name = this.name,
             details = this.details,
@@ -47,7 +47,9 @@ data class ChatTask(
             repeatTime = this.repeatTime,
             userId = this.assignedTo,
             isCompleted = this.isCompleted,
-            isFromChat = true // 이 작업이 채팅에서 왔음을 표시
+            isFromChat = true,
+            chatRoomId = chatRoomId,
+            chatRoomName = chatRoomName
         )
     }
 }

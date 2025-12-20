@@ -110,7 +110,6 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     val chatRoomIds = snapshot.children.mapNotNull { it.key }
                     val chatTodos = mutableListOf<Todo>()
-                    val chatTasksRef = Firebase.database.reference.child("chat-tasks")
 
                     if (chatRoomIds.isEmpty()) {
                         val combinedTodos = localTodos + chatTodos
@@ -119,26 +118,43 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
                         return
                     }
 
-                    var roomsProcessed = 0
+                    var roomsToProcess = chatRoomIds.size
                     for (roomId in chatRoomIds) {
-                        chatTasksRef.child(roomId).orderByChild("assignedTo").equalTo(userId).addValueEventListener(object : ValueEventListener {
-                            override fun onDataChange(taskSnapshot: DataSnapshot) {
-                                for (taskData in taskSnapshot.children) {
-                                    val chatTask = taskData.getValue(ChatTask::class.java)
-                                    if (chatTask != null) {
-                                        chatTodos.add(chatTask.toTodo())
+                        val chatRoomRef = Firebase.database.reference.child("chat_rooms").child(roomId)
+                        chatRoomRef.addListenerForSingleValueEvent(object : ValueEventListener {
+                            override fun onDataChange(chatRoomSnapshot: DataSnapshot) {
+                                val chatRoomName = chatRoomSnapshot.child("name").getValue(String::class.java) ?: "Unknown Room"
+                                val chatTasksRef = Firebase.database.reference.child("chat-tasks").child(roomId)
+                                chatTasksRef.orderByChild("assignedTo").equalTo(userId).addValueEventListener(object : ValueEventListener {
+                                    override fun onDataChange(taskSnapshot: DataSnapshot) {
+                                        for (taskData in taskSnapshot.children) {
+                                            val chatTask = taskData.getValue(ChatTask::class.java)
+                                            if (chatTask != null) {
+                                                chatTodos.add(chatTask.toTodo(roomId, chatRoomName))
+                                            }
+                                        }
+                                        roomsToProcess--
+                                        if (roomsToProcess == 0) {
+                                            val combinedTodos = localTodos + chatTodos
+                                            val groupedTodos = processTodos(combinedTodos)
+                                            todoAdapter.submitList(groupedTodos)
+                                        }
                                     }
-                                }
-                                roomsProcessed++
-                                if (roomsProcessed == chatRoomIds.size) {
+
+                                    override fun onCancelled(error: DatabaseError) {
+                                        Log.w("TodoFragment", "Failed to read chat tasks for room: $roomId", error.toException())
+                                    }
+                                })
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                Log.w("TodoFragment", "Failed to read chat room name for room: $roomId", error.toException())
+                                roomsToProcess--
+                                if (roomsToProcess == 0) {
                                     val combinedTodos = localTodos + chatTodos
                                     val groupedTodos = processTodos(combinedTodos)
                                     todoAdapter.submitList(groupedTodos)
                                 }
-                            }
-
-                            override fun onCancelled(error: DatabaseError) {
-                                Log.w("TodoFragment", "Failed to read chat tasks for room: $roomId", error.toException())
                             }
                         })
                     }
@@ -149,6 +165,28 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
                 }
             })
         }
+    }
+
+    override fun onTodoItemClicked(todo: Todo) {
+        val deadlineText = if (todo.deadline != null) {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            sdf.format(todo.deadline)
+        } else {
+            "지정되지 않음"
+        }
+
+        var message = "완료 일/시간: $deadlineText\n"
+            .plus("세부사항: ${todo.details}\n")
+
+        if (todo.isFromChat) {
+            message += "From: ${todo.chatRoomName}"
+        }
+
+        AlertDialog.Builder(requireContext())
+            .setTitle(todo.name)
+            .setMessage(message)
+            .setPositiveButton("닫기", null)
+            .show()
     }
 
     private fun showAddTodoDialog() {
@@ -517,10 +555,5 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
 
 
         return result
-    }
-
-
-    override fun onTodoItemClicked(todo: Todo) {
-        // TODO: Implement todo item click
     }
 }
