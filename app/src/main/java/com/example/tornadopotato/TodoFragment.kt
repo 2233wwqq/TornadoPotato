@@ -26,6 +26,7 @@ import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.CurrentUser
 import com.example.tornadopotato.db.Todo
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -37,6 +38,8 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     private val database by lazy { AppDatabase.getDatabase(requireContext()) }
     private lateinit var todoAdapter: TodoAdapter
     private lateinit var calendarView: CalendarView
+
+    private var showNoDeadlineTodos: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -94,6 +97,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     }
 
     private fun observeTodos(userId: Int) {
+
         database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { todos ->
             val groupedTodos = processTodos(todos)
             todoAdapter.submitList(groupedTodos)
@@ -419,41 +423,52 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
             set(Calendar.MILLISECOND, 0)
         }
 
-        val sevenDaysAgo = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -7) }.timeInMillis
-        val startOfTomorrow = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
-        val startOf2DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 2) }.timeInMillis
-        val startOf7DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 7) }.timeInMillis
-
-        // Filter tasks into categories
-
-        val past = todos.filter { it.deadline != null && it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
-        val today = todos.filter { it.deadline != null && it.deadline >= nowMillis && it.deadline < startOfTomorrow }
-        val tomorrow = todos.filter { it.deadline != null && it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
-        val withinAWeek = todos.filter { it.deadline != null && it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
-        val moreThanAWeek = todos.filter { it.deadline != null && it.deadline >= startOf7DaysLater }
-
         val result = mutableListOf<TodoListItem>()
 
-        if (past.isNotEmpty()) {
-            result.add(TodoListItem.HeaderItem("지난 일"))
-            result.addAll(past.map { TodoListItem.TodoItem(it) })
+        if (showNoDeadlineTodos)
+        {
+            val sevenDaysAgo = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -7) }.timeInMillis
+            val startOfTomorrow = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+            val startOf2DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 2) }.timeInMillis
+            val startOf7DaysLater = (startOfTodayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 7) }.timeInMillis
+
+            // Filter tasks into categories
+
+            val past = todos.filter { it.deadline != null && it.deadline!! < nowMillis && it.deadline >= sevenDaysAgo }
+            val today = todos.filter { it.deadline != null && it.deadline >= nowMillis && it.deadline < startOfTomorrow }
+            val tomorrow = todos.filter { it.deadline != null && it.deadline >= startOfTomorrow && it.deadline < startOf2DaysLater }
+            val withinAWeek = todos.filter { it.deadline != null && it.deadline >= startOf2DaysLater && it.deadline < startOf7DaysLater }
+            val moreThanAWeek = todos.filter { it.deadline != null && it.deadline >= startOf7DaysLater }
+
+
+
+            if (past.isNotEmpty()) {
+                result.add(TodoListItem.HeaderItem("지난 일"))
+                result.addAll(past.map { TodoListItem.TodoItem(it) })
+            }
+            if (today.isNotEmpty()) {
+                result.add(TodoListItem.HeaderItem("오늘 할 일"))
+                result.addAll(today.map { TodoListItem.TodoItem(it) })
+            }
+            if (tomorrow.isNotEmpty()) {
+                result.add(TodoListItem.HeaderItem("내일 할 일"))
+                result.addAll(tomorrow.map { TodoListItem.TodoItem(it) })
+            }
+            if (withinAWeek.isNotEmpty()) {
+                result.add(TodoListItem.HeaderItem("일주일 남음"))
+                result.addAll(withinAWeek.map { TodoListItem.TodoItem(it) })
+            }
+            if (moreThanAWeek.isNotEmpty()) {
+                result.add(TodoListItem.HeaderItem("일주일 이상 남음"))
+                result.addAll(moreThanAWeek.map { TodoListItem.TodoItem(it) })
+            }
         }
-        if (today.isNotEmpty()) {
-            result.add(TodoListItem.HeaderItem("오늘 할 일"))
-            result.addAll(today.map { TodoListItem.TodoItem(it) })
+        else
+        {
+            result.addAll(todos.filter { it.deadline == null}.map { TodoListItem.TodoItem(it) })
         }
-        if (tomorrow.isNotEmpty()) {
-            result.add(TodoListItem.HeaderItem("내일 할 일"))
-            result.addAll(tomorrow.map { TodoListItem.TodoItem(it) })
-        }
-        if (withinAWeek.isNotEmpty()) {
-            result.add(TodoListItem.HeaderItem("일주일 남음"))
-            result.addAll(withinAWeek.map { TodoListItem.TodoItem(it) })
-        }
-        if (moreThanAWeek.isNotEmpty()) {
-            result.add(TodoListItem.HeaderItem("일주일 이상 남음"))
-            result.addAll(moreThanAWeek.map { TodoListItem.TodoItem(it) })
-        }
+
+
         return result
     }
 
