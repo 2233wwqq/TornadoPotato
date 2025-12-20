@@ -241,30 +241,47 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
                 val participantUids = snapshot.children.mapNotNull { it.key }
                 val usersRef = Firebase.database.reference.child("users")
                 val participantNicknames = mutableListOf<String>()
-                var participantsToFetch = participantUids.size
 
-                if (participantsToFetch == 0) {
-                     displayParticipants(emptyList())
-                     return
+                if (participantUids.isEmpty()) {
+                    displayParticipants(emptyList())
+                    return
                 }
+
+                var participantsToFetch = participantUids.size
 
                 participantUids.forEach { uid ->
                     usersRef.child(uid).child("nickname").addListenerForSingleValueEvent(object: ValueEventListener {
                         override fun onDataChange(nicknameSnapshot: DataSnapshot) {
                             val nickname = nicknameSnapshot.getValue(String::class.java)
-                            if(nickname != null) participantNicknames.add(nickname)
+                            if(nickname != null) {
+                                participantNicknames.add(nickname)
+                            } else {
+                                Log.w("ChatRoomFragment", "Nickname not found for user: $uid. This could be a data issue or a permissions problem.")
+                                participantNicknames.add("$uid (Unknown)") // Add a placeholder
+                            }
+
                             participantsToFetch--
-                            if (participantsToFetch == 0) displayParticipants(participantNicknames)
+                            if (participantsToFetch == 0) {
+                                displayParticipants(participantNicknames)
+                            }
                         }
                         override fun onCancelled(error: DatabaseError) {
+                            Log.e("ChatRoomFragment", "Error fetching nickname for $uid: ${error.message}")
+                            participantNicknames.add("$uid (Permission Denied)") // Add a placeholder to show which user failed
+
                             participantsToFetch--
-                            if (participantsToFetch == 0) displayParticipants(participantNicknames)
+                            if (participantsToFetch == 0) {
+                                displayParticipants(participantNicknames)
+                            }
                         }
                     })
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                Log.w("ChatRoomFragment", "Failed to load participants: ${error.message}")
+                Log.e("ChatRoomFragment", "Failed to load participants list: ${error.message}")
+                if (context != null) {
+                    Toast.makeText(requireContext(), "Failed to load participants.", Toast.LENGTH_SHORT).show()
+                }
             }
         })
     }

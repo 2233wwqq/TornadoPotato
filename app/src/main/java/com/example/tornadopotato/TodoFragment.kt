@@ -39,7 +39,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     private lateinit var todoAdapter: TodoAdapter
     private lateinit var calendarView: CalendarView
 
-    private var showNoDeadlineTodos: Boolean = false
+    private var showNoDeadlineTodos: Boolean = true
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
