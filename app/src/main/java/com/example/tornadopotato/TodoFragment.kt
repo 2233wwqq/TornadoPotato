@@ -57,6 +57,13 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
             calendarView.visibility = if (calendarView.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
 
+
+        val noDeadlineButton: Button = view.findViewById(R.id.no_deadline_button)
+        noDeadlineButton.setOnClickListener {
+            showNoDeadlineTodos = !showNoDeadlineTodos
+            observeUser()
+        }
+
         val fab: FloatingActionButton = view.findViewById(R.id.fab_add_todo)
         fab.setOnClickListener {
             if (!CurrentUser.isLoggedIn()) {
