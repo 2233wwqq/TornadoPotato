@@ -2,31 +2,52 @@ package com.example.tornadopotato
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.GravityCompat
+import androidx.core.view.MenuHost
+import androidx.core.view.MenuProvider
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tornadopotato.db.ChatMessage
+import com.example.tornadopotato.models.ChatTask
+import com.example.tornadopotato.models.Friend
+import com.example.tornadopotato.models.UserInfo
+import com.google.android.material.navigation.NavigationView
+import com.google.firebase.auth.ktx.auth
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ValueEventListener
 import com.google.firebase.database.ktx.database
 import com.google.firebase.ktx.Firebase
 
-class ChatRoomFragment : Fragment() {
+class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedListener {
 
     private var chatRoomId: String = ""
     private var chatRoomName: String = ""
     private lateinit var messagesRef: DatabaseReference
+    private lateinit var friendsRef: DatabaseReference
+    private lateinit var chatRoomRef: DatabaseReference
+    private lateinit var chatTasksRef: DatabaseReference
     private lateinit var chatMessageAdapter: ChatMessageAdapter
     private lateinit var messageInput: EditText
     private lateinit var sendButton: Button
     private lateinit var recyclerView: RecyclerView
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var navView: NavigationView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,16 +67,50 @@ class ChatRoomFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        messagesRef = Firebase.database.reference.child("chat_messages").child(chatRoomId)
+        val currentUser = Firebase.auth.currentUser
+        if (currentUser == null) {
+            Toast.makeText(requireContext(), "Please log in.", Toast.LENGTH_SHORT).show()
+            parentFragmentManager.popBackStack()
+            return
+        }
+
+        val database = Firebase.database.reference
+        drawerLayout = view.findViewById(R.id.drawer_layout)
+        navView = view.findViewById(R.id.nav_view)
+        chatRoomRef = database.child("chat_rooms").child(chatRoomId)
+        messagesRef = database.child("chat_messages").child(chatRoomId)
+        chatTasksRef = database.child("chat-tasks").child(chatRoomId)
+        friendsRef = database.child("friends").child(currentUser.uid)
         (activity as? MainActivity)?.changeToolbarTitle(chatRoomName)
 
         messageInput = view.findViewById(R.id.messageInput)
         sendButton = view.findViewById(R.id.sendButton)
         recyclerView = view.findViewById(R.id.chatRecyclerView)
 
+        setupMenu()
         setupRecyclerView()
         setupMessageInput()
         observeMessages()
+        navView.setNavigationItemSelectedListener(this)
+    }
+
+    private fun setupMenu() {
+        val menuHost: MenuHost = requireActivity()
+        menuHost.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menuInflater.inflate(R.menu.chat_room_menu, menu)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                return when (menuItem.itemId) {
+                    R.id.action_open_drawer -> {
+                        drawerLayout.openDrawer(GravityCompat.END)
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
 
     private fun setupRecyclerView() {
@@ -79,10 +134,11 @@ class ChatRoomFragment : Fragment() {
     }
 
     private fun sendMessage(content: String) {
+        val currentUser = Firebase.auth.currentUser ?: return
         val newMessage = ChatMessage(
             chatRoomId = chatRoomId,
             content = content,
-            senderId = "me"
+            senderId = currentUser.uid
         )
         messagesRef.push().setValue(newMessage)
     }
@@ -99,17 +155,174 @@ class ChatRoomFragment : Fragment() {
                     }
                 }
             }
-
             override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
-
             override fun onChildRemoved(snapshot: DataSnapshot) {}
-
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
-
             override fun onCancelled(error: DatabaseError) {
                 Toast.makeText(context, "Failed to load messages.", Toast.LENGTH_SHORT).show()
             }
         })
+    }
+
+    override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.nav_invite_user -> showInviteFriendDialog()
+            R.id.nav_view_participants -> showParticipantsDialog()
+            R.id.nav_add_task -> showAddChatTaskDialog()
+            R.id.nav_leave_room -> showLeaveRoomConfirmationDialog()
+        }
+        drawerLayout.closeDrawer(GravityCompat.END)
+        return true
+    }
+
+    private fun showInviteFriendDialog() {
+        friendsRef.addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val friends = snapshot.children.mapNotNull { 
+                    Friend(it.getValue(String::class.java)).apply { uid = it.key } 
+                }
+
+                if (friends.isEmpty()) {
+                    Toast.makeText(requireContext(), "You have no friends to invite.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+
+                val friendNicknames = friends.map { it.nickname }.toTypedArray()
+                val selectedFriends = mutableListOf<String>()
+
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Invite Friend")
+                    .setMultiChoiceItems(friendNicknames, null) { _, which, isChecked ->
+                        friends[which].uid?.let {
+                            if (isChecked) selectedFriends.add(it) else selectedFriends.remove(it)
+                        }
+                    }
+                    .setPositiveButton("Invite") { _, _ ->
+                        if (selectedFriends.isNotEmpty()) inviteFriends(selectedFriends)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(requireContext(), "Failed to load friends.", Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    private fun inviteFriends(friendUids: List<String>) {
+        val childUpdates = mutableMapOf<String, Any>()
+        friendUids.forEach {
+            childUpdates["/chat_rooms/$chatRoomId/participants/$it"] = true
+            childUpdates["/user-chats/$it/$chatRoomId"] = true
+        }
+
+        Firebase.database.reference.updateChildren(childUpdates)
+            .addOnSuccessListener { Toast.makeText(requireContext(), "Invitation sent!", Toast.LENGTH_SHORT).show() }
+            .addOnFailureListener { Toast.makeText(requireContext(), "Failed to send invitation.", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun showParticipantsDialog() {
+        chatRoomRef.child("participants").addListenerForSingleValueEvent(object: ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val participantUids = snapshot.children.mapNotNull { it.key }
+                val usersRef = Firebase.database.reference.child("users")
+                val participantNicknames = mutableListOf<String>()
+                var participantsToFetch = participantUids.size
+
+                if (participantsToFetch == 0) {
+                     displayParticipants(emptyList())
+                     return
+                }
+
+                participantUids.forEach { uid ->
+                    usersRef.child(uid).child("nickname").addListenerForSingleValueEvent(object: ValueEventListener {
+                        override fun onDataChange(nicknameSnapshot: DataSnapshot) {
+                            val nickname = nicknameSnapshot.getValue(String::class.java)
+                            if(nickname != null) participantNicknames.add(nickname)
+                            participantsToFetch--
+                            if (participantsToFetch == 0) displayParticipants(participantNicknames)
+                        }
+                        override fun onCancelled(error: DatabaseError) {
+                            participantsToFetch--
+                            if (participantsToFetch == 0) displayParticipants(participantNicknames)
+                        }
+                    })
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(requireContext(), "Failed to load participants.", Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    private fun displayParticipants(nicknames: List<String>) {
+        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, nicknames)
+        AlertDialog.Builder(requireContext())
+            .setTitle("Participants")
+            .setAdapter(adapter, null)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun showLeaveRoomConfirmationDialog(){
+        AlertDialog.Builder(requireContext())
+            .setTitle("Leave Chat Room")
+            .setMessage("Are you sure you want to leave this room?")
+            .setPositiveButton("Leave") { _, _ -> leaveChatRoom() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun leaveChatRoom(){
+        val currentUser = Firebase.auth.currentUser ?: return
+        val currentUid = currentUser.uid
+
+        val childUpdates = mutableMapOf<String, Any?>()
+        childUpdates["/chat_rooms/$chatRoomId/participants/$currentUid"] = null
+        childUpdates["/user-chats/$currentUid/$chatRoomId"] = null
+
+        Firebase.database.reference.updateChildren(childUpdates)
+            .addOnSuccessListener { 
+                Toast.makeText(requireContext(), "You have left the room.", Toast.LENGTH_SHORT).show()
+                parentFragmentManager.popBackStack()
+            }
+            .addOnFailureListener { 
+                Toast.makeText(requireContext(), "Failed to leave the room.", Toast.LENGTH_SHORT).show() 
+            }
+    }
+    
+    private fun showAddChatTaskDialog() {
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_add_chat_task, null)
+        val taskNameInput = dialogView.findViewById<EditText>(R.id.task_name_input)
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("Add New Task")
+            .setView(dialogView)
+            .setPositiveButton("Add") { _, _ ->
+                val taskName = taskNameInput.text.toString()
+                if (taskName.isNotBlank()) {
+                    createChatTask(taskName)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createChatTask(taskName: String) {
+        val currentUser = Firebase.auth.currentUser ?: return
+        val newTask = ChatTask(
+            name = taskName,
+            createdBy = currentUser.uid
+        )
+
+        chatTasksRef.push().setValue(newTask)
+            .addOnSuccessListener {
+                Toast.makeText(requireContext(), "Task added successfully.", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(requireContext(), "Failed to add task.", Toast.LENGTH_SHORT).show()
+            }
     }
 
     companion object {

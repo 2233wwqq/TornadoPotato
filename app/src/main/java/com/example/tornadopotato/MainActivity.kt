@@ -73,13 +73,12 @@ class MainActivity : AppCompatActivity() {
 
         supportFragmentManager.addOnBackStackChangedListener {
             val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
-            if (currentFragment is ChatRoomFragment) {
-                bottomNav.visibility = View.GONE
-                supportActionBar?.setDisplayHomeAsUpEnabled(true)
-            } else {
-                bottomNav.visibility = View.VISIBLE
-                supportActionBar?.setDisplayHomeAsUpEnabled(false)
-                
+            val isChatRoom = currentFragment is ChatRoomFragment
+            
+            bottomNav.visibility = if (isChatRoom) View.GONE else View.VISIBLE
+            supportActionBar?.setDisplayHomeAsUpEnabled(isChatRoom)
+
+            if (!isChatRoom) {
                 when (bottomNav.selectedItemId) {
                     R.id.nav_chat -> changeToolbarTitle(getString(R.string.title_chat))
                     R.id.nav_friend -> changeToolbarTitle(getString(R.string.title_friend))

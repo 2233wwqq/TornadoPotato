@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tornadopotato.db.ChatRoom
 import com.example.tornadopotato.db.CurrentUser
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.ktx.auth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -30,8 +31,12 @@ import com.google.firebase.ktx.Firebase
 class ChatFragment : Fragment() {
 
     private lateinit var chatRoomsRef: DatabaseReference
+    private lateinit var userChatsRef: DatabaseReference
     private lateinit var chatRoomAdapter: ChatRoomAdapter
-    private val chatRoomList = mutableListOf<ChatRoom>()
+    private var userChatsListener: ValueEventListener? = null
+    private var currentUserId: String? = null
+    private val chatRoomListeners = mutableMapOf<String, ValueEventListener>()
+    private val chatRoomData = mutableMapOf<String, ChatRoom>()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -42,8 +47,10 @@ class ChatFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
-        chatRoomsRef = Firebase.database.reference.child("chat_rooms")
+
+        val database = Firebase.database.reference
+        chatRoomsRef = database.child("chat_rooms")
+        userChatsRef = database.child("user-chats")
 
         setupMenu()
         setupRecyclerView(view)
@@ -74,7 +81,7 @@ class ChatFragment : Fragment() {
         chatRoomAdapter = ChatRoomAdapter { chatRoom ->
             onChatRoomClicked(chatRoom)
         }
-        
+
         recyclerView.apply {
             layoutManager = LinearLayoutManager(context)
             adapter = chatRoomAdapter
@@ -84,6 +91,8 @@ class ChatFragment : Fragment() {
 
     private fun observeUser() {
         CurrentUser.user.observe(viewLifecycleOwner) { user ->
+            currentUserId = user?.uid
+            removeUserChatsListener()
             if (user != null) {
                 observeChatRooms(user.uid)
             } else {
@@ -93,32 +102,75 @@ class ChatFragment : Fragment() {
     }
 
     private fun observeChatRooms(userId: String) {
-        chatRoomsRef.orderByChild("userId").equalTo(userId).addValueEventListener(object : ValueEventListener {
+        userChatsListener = userChatsRef.child(userId).addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                chatRoomList.clear()
-                for (roomSnapshot in snapshot.children) {
-                    val room = roomSnapshot.getValue(ChatRoom::class.java)
-                    if (room != null) {
-                        room.id = roomSnapshot.key
-                        chatRoomList.add(room)
+                val roomIds = snapshot.children.mapNotNull { it.key }.toSet()
+
+                val removedRooms = chatRoomData.keys.filter { it !in roomIds }
+                for (roomId in removedRooms) {
+                    chatRoomListeners[roomId]?.let { listener ->
+                        chatRoomsRef.child(roomId).removeEventListener(listener)
+                    }
+                    chatRoomListeners.remove(roomId)
+                    chatRoomData.remove(roomId)
+                }
+
+                for (roomId in roomIds) {
+                    if (!chatRoomData.containsKey(roomId)) {
+                        val listener = chatRoomsRef.child(roomId).addValueEventListener(object : ValueEventListener {
+                            override fun onDataChange(roomSnapshot: DataSnapshot) {
+                                val room = roomSnapshot.getValue(ChatRoom::class.java)
+                                if (room != null) {
+                                    room.id = roomSnapshot.key
+                                    chatRoomData[roomId] = room
+                                    updateChatRoomList()
+                                }
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                chatRoomData.remove(roomId)
+                                updateChatRoomList()
+                            }
+                        })
+                        chatRoomListeners[roomId] = listener
                     }
                 }
-                chatRoomAdapter.submitList(chatRoomList.toList())
+                updateChatRoomList()
             }
 
             override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(requireContext(), "Failed to load chat rooms.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "Failed to load chat room list.", Toast.LENGTH_SHORT).show()
             }
         })
     }
 
+    private fun updateChatRoomList() {
+        val sortedList = chatRoomData.values.sortedByDescending { it.lastMessageTime }
+        chatRoomAdapter.submitList(sortedList)
+    }
+
+    private fun removeUserChatsListener() {
+        userChatsListener?.let {
+            currentUserId?.let { uid ->
+                userChatsRef.child(uid).removeEventListener(it)
+            }
+            userChatsListener = null
+        }
+        chatRoomListeners.forEach { (roomId, listener) ->
+            chatRoomsRef.child(roomId).removeEventListener(listener)
+        }
+        chatRoomListeners.clear()
+        chatRoomData.clear()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        removeUserChatsListener()
+    }
+
     private fun onChatRoomClicked(chatRoom: ChatRoom) {
-        val message = getString(R.string.chat_room_enter_toast, chatRoom.name)
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-        
-        val chatRoomFragment = chatRoom.id?.let { ChatRoomFragment.newInstance(it, chatRoom.name) }
-        
-        if (chatRoomFragment != null) {
+        chatRoom.id?.let {
+            val chatRoomFragment = ChatRoomFragment.newInstance(it, chatRoom.name)
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, chatRoomFragment)
                 .addToBackStack(null)
@@ -135,24 +187,42 @@ class ChatFragment : Fragment() {
 
         val input = EditText(requireContext())
         input.hint = getString(R.string.dialog_chat_name_hint)
-        
+
         AlertDialog.Builder(requireContext())
             .setTitle(getString(R.string.dialog_create_chat_title))
             .setView(input)
             .setPositiveButton(getString(R.string.dialog_create_button)) { _, _ ->
                 val roomName = input.text.toString()
                 if (roomName.isNotBlank()) {
-                    createChatRoom(roomName, user.uid)
+                    createChatRoom(roomName, user)
                 }
             }
             .setNegativeButton(getString(R.string.dialog_cancel_button), null)
             .show()
     }
 
-    private fun createChatRoom(name: String, userId: String) {
-        val newRoom = ChatRoom(name = name, userId = userId)
-        chatRoomsRef.push().setValue(newRoom)
-        val message = getString(R.string.chat_room_created_toast, name)
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+    private fun createChatRoom(name: String, user: FirebaseUser) {
+        val newRoomKey = chatRoomsRef.push().key ?: return
+
+        val participants = mapOf(user.uid to true)
+        val newRoom = ChatRoom(
+            name = name, 
+            participants = participants,
+            lastMessageTime = System.currentTimeMillis()
+        )
+
+        val childUpdates = hashMapOf<String, Any>(
+            "/chat_rooms/$newRoomKey" to newRoom,
+            "/user-chats/${user.uid}/$newRoomKey" to true
+        )
+
+        Firebase.database.reference.updateChildren(childUpdates)
+            .addOnSuccessListener {
+                val message = getString(R.string.chat_room_created_toast, name)
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(requireContext(), "Failed to create chat room.", Toast.LENGTH_SHORT).show()
+            }
     }
 }

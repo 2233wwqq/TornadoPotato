@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_invite_user"
+            android:icon="@drawable/ic_person_add"
+            android:title="신규 사용자 초대" />
+        <item
+            android:id="@+id/nav_view_participants"
+            android:icon="@drawable/ic_people"
+            android:title="현재 방 인원 보기" />
+        <item
+            android:id="@+id/nav_add_task"
+            android:icon="@drawable/ic_add_task"
+            android:title="새로운 작업 등록하기" />
+        <item
+            android:id="@+id/nav_leave_room"
+            android:icon="@drawable/ic_exit_to_app"
+            android:title="방 나가기" />
+    </group>
+</menu>
