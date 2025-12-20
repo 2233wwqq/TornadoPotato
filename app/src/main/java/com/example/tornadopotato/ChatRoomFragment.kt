@@ -8,18 +8,21 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.example.tornadopotato.db.AppDatabase
 import com.example.tornadopotato.db.ChatMessage
-import kotlinx.coroutines.launch
+import com.google.firebase.database.ChildEventListener
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ktx.database
+import com.google.firebase.ktx.Firebase
 
 class ChatRoomFragment : Fragment() {
 
     private var chatRoomId: Int = 0
     private var chatRoomName: String = ""
-    private lateinit var database: AppDatabase
+    private lateinit var messagesRef: DatabaseReference
     private lateinit var chatMessageAdapter: ChatMessageAdapter
     private lateinit var messageInput: EditText
     private lateinit var sendButton: Button
@@ -42,8 +45,8 @@ class ChatRoomFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
-        database = AppDatabase.getDatabase(requireContext())
+
+        messagesRef = Firebase.database.reference.child("chat_messages").child(chatRoomId.toString())
         (activity as? MainActivity)?.changeToolbarTitle(chatRoomName)
 
         messageInput = view.findViewById(R.id.messageInput)
@@ -59,7 +62,7 @@ class ChatRoomFragment : Fragment() {
         chatMessageAdapter = ChatMessageAdapter()
         recyclerView.apply {
             layoutManager = LinearLayoutManager(context).apply {
-                stackFromEnd = true // 키보드가 올라오면 마지막 메시지부터 보이게 함
+                stackFromEnd = true
             }
             adapter = chatMessageAdapter
         }
@@ -76,25 +79,37 @@ class ChatRoomFragment : Fragment() {
     }
 
     private fun sendMessage(content: String) {
-        lifecycleScope.launch {
-            val newMessage = ChatMessage(
-                chatRoomId = chatRoomId,
-                content = content,
-                senderId = "me"
-            )
-            database.chatMessageDao().insert(newMessage)
-        }
+        val newMessage = ChatMessage(
+            chatRoomId = chatRoomId,
+            content = content,
+            senderId = "me"
+        )
+        messagesRef.push().setValue(newMessage)
     }
 
     private fun observeMessages() {
-        database.chatMessageDao().getMessagesByChatRoomId(chatRoomId).observe(viewLifecycleOwner) { messages ->
-            chatMessageAdapter.submitList(messages) {
-                // 새 메시지가 오면 스크롤을 맨 아래로 이동
-                if (messages.isNotEmpty()) {
-                    recyclerView.scrollToPosition(messages.size - 1)
+        messagesRef.addChildEventListener(object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val message = snapshot.getValue(ChatMessage::class.java)
+                if (message != null) {
+                    val currentList = chatMessageAdapter.currentList.toMutableList()
+                    currentList.add(message)
+                    chatMessageAdapter.submitList(currentList) {
+                        recyclerView.scrollToPosition(currentList.size - 1)
+                    }
                 }
             }
-        }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {}
+
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+
+            override fun onCancelled(error: DatabaseError) {
+                Toast.makeText(context, "Failed to load messages.", Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 
     companion object {

@@ -9,7 +9,7 @@ import androidx.room.Update
 @Dao
 interface TodoDao {
     @Query("SELECT * FROM todos WHERE userId = :userId")
-    fun getAllTodos(userId: Int): LiveData<List<Todo>>
+    fun getAllTodos(userId: String): LiveData<List<Todo>>
 
     @Insert
     suspend fun insert(todo: Todo)

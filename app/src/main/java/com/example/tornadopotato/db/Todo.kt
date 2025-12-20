@@ -13,5 +13,5 @@ data class Todo(
     val repeatDays: String? = null, // "월,화,수"
     val repeatTime: String? = null, // "HH:mm"
     val isCompleted: Boolean = false,
-    val userId: Int
+    val userId: String
 )

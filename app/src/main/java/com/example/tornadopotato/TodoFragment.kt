@@ -89,14 +89,14 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
     private fun observeUser() {
         CurrentUser.user.observe(viewLifecycleOwner) { user ->
             if (user != null) {
-                observeTodos(user.userid)
+                observeTodos(user.uid)
             } else {
                 todoAdapter.submitList(emptyList())
             }
         }
     }
 
-    private fun observeTodos(userId: Int) {
+    private fun observeTodos(userId: String) {
 
         database.todoDao().getAllTodos(userId).observe(viewLifecycleOwner) { todos ->
             val groupedTodos = processTodos(todos)
@@ -258,7 +258,7 @@ class TodoFragment : Fragment(), TodoAdapter.OnTodoItemClickListener {
                             isRepeating = isRepeating,
                             repeatDays = repeatDays,
                             repeatTime = repeatTime,
-                            userId = user.userid
+                            userId = user.uid
                         )
                         database.todoDao().insert(todo)
                     }

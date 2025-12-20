@@ -43,7 +43,7 @@ class ChatMessageAdapter :
 
     class ChatMessageDiffCallback : DiffUtil.ItemCallback<ChatMessage>() {
         override fun areItemsTheSame(oldItem: ChatMessage, newItem: ChatMessage): Boolean {
-            return oldItem.id == newItem.id
+            return oldItem.timestamp == newItem.timestamp && oldItem.senderId == newItem.senderId
         }
 
         override fun areContentsTheSame(oldItem: ChatMessage, newItem: ChatMessage): Boolean {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "667701213326",
+    "project_id": "tornadopotato",
+    "storage_bucket": "tornadopotato.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:667701213326:android:412604c47b8e88155731df",
+        "android_client_info": {
+          "package_name": "com.example.tornadopotato"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQvu9zadV7GL40U-XJpSBPJ8SN3Db0QkU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

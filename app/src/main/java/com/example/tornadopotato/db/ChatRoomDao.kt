@@ -8,7 +8,7 @@ import androidx.room.Query
 @Dao
 interface ChatRoomDao {
     @Query("SELECT * FROM chat_rooms WHERE userId = :userId")
-    fun getAllChatRooms(userId: Int): LiveData<List<ChatRoom>>
+    fun getAllChatRooms(userId: String): LiveData<List<ChatRoom>>
 
     @Insert
     suspend fun insert(chatRoom: ChatRoom)
