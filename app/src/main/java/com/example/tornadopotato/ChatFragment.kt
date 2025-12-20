@@ -112,7 +112,7 @@ class ChatFragment : Fragment() {
                         chatRoomsRef.child(roomId).removeEventListener(listener)
                     }
                     chatRoomListeners.remove(roomId)
-                    chatRoomData.remove(roomId)
+//                    chatRoomData.remove(roomId)
                 }
 
                 for (roomId in roomIds) {

@@ -23,8 +23,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.tornadopotato.db.ChatMessage
 import com.example.tornadopotato.models.ChatTask
 import com.example.tornadopotato.models.Friend
-import com.example.tornadopotato.models.UserInfo
 import com.google.android.material.navigation.NavigationView
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.ktx.auth
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
@@ -48,6 +48,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     private lateinit var recyclerView: RecyclerView
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var navView: NavigationView
+    private var currentUser: FirebaseUser? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +68,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val currentUser = Firebase.auth.currentUser
+        currentUser = Firebase.auth.currentUser
         if (currentUser == null) {
             Toast.makeText(requireContext(), "Please log in.", Toast.LENGTH_SHORT).show()
             parentFragmentManager.popBackStack()
@@ -80,7 +81,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
         chatRoomRef = database.child("chat_rooms").child(chatRoomId)
         messagesRef = database.child("chat_messages").child(chatRoomId)
         chatTasksRef = database.child("chat-tasks").child(chatRoomId)
-        friendsRef = database.child("friends").child(currentUser.uid)
+        friendsRef = database.child("friends").child(currentUser!!.uid)
         (activity as? MainActivity)?.changeToolbarTitle(chatRoomName)
 
         messageInput = view.findViewById(R.id.messageInput)
@@ -114,7 +115,7 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     }
 
     private fun setupRecyclerView() {
-        chatMessageAdapter = ChatMessageAdapter()
+        chatMessageAdapter = ChatMessageAdapter(currentUser!!.uid)
         recyclerView.apply {
             layoutManager = LinearLayoutManager(context).apply {
                 stackFromEnd = true
@@ -134,11 +135,12 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     }
 
     private fun sendMessage(content: String) {
-        val currentUser = Firebase.auth.currentUser ?: return
+        val user = currentUser ?: return
         val newMessage = ChatMessage(
             chatRoomId = chatRoomId,
             content = content,
-            senderId = currentUser.uid
+            senderId = user.uid,
+            senderName = user.displayName ?: "Anonymous"
         )
         messagesRef.push().setValue(newMessage)
     }
@@ -275,8 +277,8 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     }
 
     private fun leaveChatRoom(){
-        val currentUser = Firebase.auth.currentUser ?: return
-        val currentUid = currentUser.uid
+        val user = currentUser ?: return
+        val currentUid = user.uid
 
         val childUpdates = mutableMapOf<String, Any?>()
         childUpdates["/chat_rooms/$chatRoomId/participants/$currentUid"] = null
@@ -310,10 +312,10 @@ class ChatRoomFragment : Fragment(), NavigationView.OnNavigationItemSelectedList
     }
 
     private fun createChatTask(taskName: String) {
-        val currentUser = Firebase.auth.currentUser ?: return
+        val user = currentUser ?: return
         val newTask = ChatTask(
             name = taskName,
-            createdBy = currentUser.uid
+            createdBy = user.uid
         )
 
         chatTasksRef.push().setValue(newTask)

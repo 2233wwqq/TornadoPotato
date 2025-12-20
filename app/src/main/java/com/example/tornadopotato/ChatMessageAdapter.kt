@@ -3,13 +3,14 @@ package com.example.tornadopotato
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tornadopotato.db.ChatMessage
 
-class ChatMessageAdapter :
+class ChatMessageAdapter(private val currentUserId: String) :
     ListAdapter<ChatMessage, ChatMessageAdapter.ChatMessageViewHolder>(ChatMessageDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChatMessageViewHolder {
@@ -20,21 +21,23 @@ class ChatMessageAdapter :
 
     override fun onBindViewHolder(holder: ChatMessageViewHolder, position: Int) {
         val message = getItem(position)
-        holder.bind(message)
+        holder.bind(message, currentUserId)
     }
 
     class ChatMessageViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val myMessageTextView: TextView = itemView.findViewById(R.id.myMessageTextView)
+        private val otherMessageLayout: LinearLayout = itemView.findViewById(R.id.otherMessageLayout)
+        private val senderNameTextView: TextView = itemView.findViewById(R.id.senderNameTextView)
         private val otherMessageTextView: TextView = itemView.findViewById(R.id.otherMessageTextView)
 
-        fun bind(message: ChatMessage) {
-            // 현재는 모두 'me'로 가정
-            if (message.senderId == "me") {
+        fun bind(message: ChatMessage, currentUserId: String) {
+            if (message.senderId == currentUserId) {
                 myMessageTextView.visibility = View.VISIBLE
                 myMessageTextView.text = message.content
-                otherMessageTextView.visibility = View.GONE
+                otherMessageLayout.visibility = View.GONE
             } else {
-                otherMessageTextView.visibility = View.VISIBLE
+                otherMessageLayout.visibility = View.VISIBLE
+                senderNameTextView.text = message.senderName
                 otherMessageTextView.text = message.content
                 myMessageTextView.visibility = View.GONE
             }
